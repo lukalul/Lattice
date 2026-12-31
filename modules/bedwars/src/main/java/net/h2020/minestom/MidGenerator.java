@@ -14,24 +14,25 @@ import java.util.List;
 /**
  * A mid-map diamond or emerald generator, ported from the Bukkit {@code world.Generator}.
  *
- * <p>Same 2020 schedule: Diamond Tier I/II/III every 30/23/12 s, Emerald every 65/50/30 s, caps 4/8 and 2/5
- * items lying on the pad (solo/doubles vs 3s/4s). Drops real Minestom {@link ItemEntity}s with the forge's
+ * <p>Diamond Tier I/II/III every 30/23/12 s, Emerald every 65/50/35 s, 55/40/27 in 3s and 4s; 4/8 and 2/6 items may lie
+ * on the pad (solo/doubles vs 3s/4s). Drops real Minestom {@link ItemEntity}s with the forge's
  * pickup delay.
  */
 public final class MidGenerator {
 
     public enum Kind {
-        DIAMOND(Material.DIAMOND, new int[]{30, 23, 12}, 4, 8, "Diamond"),
-        EMERALD(Material.EMERALD, new int[]{65, 50, 30}, 2, 5, "Emerald");
+        DIAMOND(Material.DIAMOND, new int[]{30, 23, 12}, new int[]{30, 23, 12}, 4, 8, "Diamond"),
+        EMERALD(Material.EMERALD, new int[]{65, 50, 35}, new int[]{55, 40, 27}, 2, 6, "Emerald");
 
         public final Material drop;
-        public final int[] intervals;
+        public final int[] intervals, bigIntervals;
         public final int cap, bigCap;
         public final String label;
 
-        Kind(Material drop, int[] intervals, int cap, int bigCap, String label) {
+        Kind(Material drop, int[] intervals, int[] bigIntervals, int cap, int bigCap, String label) {
             this.drop = drop;
             this.intervals = intervals;
+            this.bigIntervals = bigIntervals;
             this.cap = cap;
             this.bigCap = bigCap;
             this.label = label;
@@ -41,6 +42,7 @@ public final class MidGenerator {
     private final Kind kind;
     private final Pos at;
     private final int cap;
+    private final int[] intervals;
     private int tier = 1;
     private int secondsLeft;
     /** The three floating lines over the pad: "Tier II", "Diamond", "Spawns in 12 seconds!" (Bukkit Generator). */
@@ -53,7 +55,8 @@ public final class MidGenerator {
         this.kind = kind;
         this.at = at;
         this.cap = bigMode ? kind.bigCap : kind.cap;
-        this.secondsLeft = kind.intervals[0];
+        this.intervals = bigMode ? kind.bigIntervals : kind.intervals;
+        this.secondsLeft = intervals[0];
     }
 
     public Kind kind() { return kind; }
@@ -127,7 +130,7 @@ public final class MidGenerator {
 
     public void setTier(int t) {
         tier = Math.max(1, Math.min(3, t));
-        int interval = kind.intervals[tier - 1];
+        int interval = intervals[tier - 1];
         if (secondsLeft > interval) secondsLeft = interval;
         updateHolo(0, tierText());
         updateHolo(2, timerText());
@@ -138,7 +141,7 @@ public final class MidGenerator {
         secondsLeft--;
         if (secondsLeft <= 0) {
             spawn(instance);
-            secondsLeft = kind.intervals[tier - 1];
+            secondsLeft = intervals[tier - 1];
         }
         updateHolo(2, timerText());
     }

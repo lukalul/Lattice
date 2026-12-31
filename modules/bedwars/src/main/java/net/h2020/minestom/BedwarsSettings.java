@@ -21,6 +21,8 @@ public final class BedwarsSettings {
     public int endSeconds = 10;
     public double timelineScale = 1.0;
     public int islandRadius = 12;
+    /** How much the team forges give; 1 is as on Hypixel. */
+    public double generatorRate = 1.0;
     public boolean sprint;
     /** The fake 2020 scoreboard date from core.date, or today's MM/dd/yy when unset. */
     public String coreDate = "";
@@ -69,6 +71,7 @@ public final class BedwarsSettings {
             s.respawnSeconds = Math.max(1, intVal(c.get("respawn-seconds"), s.respawnSeconds));
             s.endSeconds = Math.max(3, intVal(c.get("end-seconds"), s.endSeconds));
             s.timelineScale = Math.max(0.01, doubleVal(c.get("timeline-scale"), s.timelineScale));
+            s.generatorRate = Math.max(0.1, Math.min(10, doubleVal(c.get("generator-rate"), s.generatorRate)));
             s.islandRadius = Math.max(4, intVal(c.get("island-radius"), s.islandRadius));
         } catch (Exception ignored) {
             // a broken config must not stop games; defaults stand

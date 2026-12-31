@@ -85,10 +85,7 @@ public final class LatticeCommand extends Command {
                 else switch (s) { case FAST -> fast++; case MEDIUM -> medium++; case SLOW -> slow++; }
             }
             sender.sendMessage("Generator speed (" + family + "): " + fast + " fast, " + medium + " medium, "
-                    + slow + " slow, " + unset + " unset.  Rule: fast " + GeneratorSpeed.FAST.ironPerDrop
-                    + " iron per " + GeneratorSpeed.FAST.ironTicksSmall + "t, medium "
-                    + GeneratorSpeed.MEDIUM.ironPerDrop + " per " + GeneratorSpeed.MEDIUM.ironTicksSmall
-                    + "t, slow " + GeneratorSpeed.SLOW.ironPerDrop + " per " + GeneratorSpeed.SLOW.ironTicksSmall + "t.");
+                    + slow + " slow, " + unset + " unset. Iron " + GeneratorSpeed.rule() + ".");
         }, ArgumentType.Literal("genspeed"), ArgumentType.Word("family"));
 
         // /lattice play <map> - build the arena for the map's family and put the caller on a spawn

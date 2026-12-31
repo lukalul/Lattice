@@ -116,6 +116,8 @@ bedwars:
   countdown: 20
   full-countdown: 10
   respawn-seconds: 5
+  # How much the team forges give: 1 is as on Hypixel, 2 twice as much iron, gold and emerald.
+  generator-rate: 1
 
 # SkyWars event times, in seconds after the cages open.
 skywars:

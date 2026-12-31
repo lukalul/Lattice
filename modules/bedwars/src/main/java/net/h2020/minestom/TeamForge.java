@@ -9,15 +9,8 @@ import net.minestom.server.item.Material;
 import java.time.Duration;
 
 /**
- * A team's island forge, ported from the Bukkit module.
- *
- * <p>Same rule as the Bukkit server, from the same {@link GeneratorSpeed}: iron at a cadence set by the map's
- * category, and a batch size that is 3 on a fast map, 2 on a medium one and 1 on a slow one. Gold runs at six times
- * the iron interval, which is how the Bukkit forge scales it.
- *
- * <p>Items are real Minestom {@link ItemEntity}s dropped on the forge block, with a short pickup delay so a player
- * standing on it does not hoover it up the same tick it appears - the same shape as the ground items the Bukkit
- * forge puts down.
+ * The forge on a team's island: iron, gold and, from the Emerald Forge on, emeralds, each on its own clock. What it gives
+ * and how fast is in {@link GeneratorSpeed}. The items lie on the forge and can be picked up after half a second.
  */
 public final class TeamForge {
 
@@ -25,65 +18,53 @@ public final class TeamForge {
     private final Pos at;
     private final String team;
     private final GeneratorSpeed speed;
-    private final boolean bigMode;
+    private final boolean big;
 
-    private static final int EMERALD_CAP = 4;
-
-    private double ironProgress, goldProgress, emeraldProgress;
-    private int level;
+    /** bedwars.generator-rate: 1 is the original's pace, 2 twice as much. */
+    private final double rate = BedwarsSettings.get().generatorRate;
+    private double iron, gold, emerald;
+    private int level, age;
 
     /** Ingots produced since the forge started, counted in ingots rather than drops. */
     public int ironProduced;
 
-    public TeamForge(Instance instance, String team, Pos at, GeneratorSpeed speed, boolean bigMode) {
+    public TeamForge(Instance instance, String team, Pos at, GeneratorSpeed speed, boolean big) {
         this.instance = instance;
         this.team = team;
         this.at = at;
         this.speed = speed == null ? GeneratorSpeed.FAST : speed;
-        this.bigMode = bigMode;
+        this.big = big;
     }
 
     public String team() { return team; }
     public int ironProduced() { return ironProduced; }
     public void setLevel(int level) { this.level = level; }
 
-    private double multiplier() {
-        switch (level) {
-            case 1: return 1.5;
-            case 2: case 3: return 2.0;
-            case 4: return 3.0;
-            default: return 1.0;
-        }
-    }
+    private boolean boost() { return age < GeneratorSpeed.BOOST; }
 
-    /** Ticks between iron drops at the current level. */
-    public double ironIntervalTicks() {
-        return speed.ironTicks(bigMode) / Math.max(0.01, multiplier());
-    }
+    private int pace() { return boost() ? Math.max(2, level) : level; }
+
+    /** Ticks between iron drops at the current level, once the start of the game is over. */
+    public double ironIntervalTicks() { return GeneratorSpeed.ironTicks(big, level); }
 
     /** Called every server tick. */
     public void tick() {
-        double m = multiplier();
-        int ironTicks = speed.ironTicks(bigMode);
-        ironProgress += m / ironTicks;
-        goldProgress += m / (ironTicks * 6.0);
-        // Molten Forge (level 3+) also produces emeralds, every 60 iron intervals
-        if (level >= 3) emeraldProgress += 1.0 / (ironTicks * 60.0);
-
-        if (ironProgress >= 1) {
-            ironProgress -= 1;
-            int batch = speed.ironPerDrop;
-            drop(Material.IRON_INGOT, batch, 48);
+        int pace = pace(), emeralds = GeneratorSpeed.emeraldTicks(big, level);
+        if ((iron += rate) >= GeneratorSpeed.ironTicks(big, pace)) {
+            iron = 0;
+            int batch = speed.ironPerDrop(big);
+            drop(Material.IRON_INGOT, batch, GeneratorSpeed.ironCap(level, boost()));
             ironProduced += batch;
         }
-        if (goldProgress >= 1) {
-            goldProgress -= 1;
-            drop(Material.GOLD_INGOT, 1, 16);
+        if ((gold += rate) >= GeneratorSpeed.goldTicks(big, pace)) {
+            gold = 0;
+            drop(Material.GOLD_INGOT, 1, GeneratorSpeed.goldCap(level));
         }
-        if (emeraldProgress >= 1) {
-            emeraldProgress -= 1;
-            drop(Material.EMERALD, 1, EMERALD_CAP);
+        if (emeralds > 0 && (emerald += rate) >= emeralds) {
+            emerald = 0;
+            drop(Material.EMERALD, 1, GeneratorSpeed.emeraldCap(big, level));
         }
+        age++;
     }
 
     /** Drop an item on the forge, up to the per-material cap that is already lying there. */

@@ -585,7 +585,7 @@ public final class AdminCommand extends Command {
             else switch (sp) { case FAST -> fast++; case MEDIUM -> medium++; case SLOW -> slow++; }
         }
         s.sendMessage("\u00aagenerator speed (" + family + "): fast=" + fast + " medium=" + medium + " slow="
-                + slow + " unset=" + unset + " | " + total + " maps, ticks/iron: fast=20 medium=30 slow=40");
+                + slow + " unset=" + unset + " | " + total + " maps, iron " + GeneratorSpeed.rule());
     }
 
     private static void forgespeed(CommandSender s, String[] a) {
