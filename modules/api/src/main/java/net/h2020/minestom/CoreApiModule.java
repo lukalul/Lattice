@@ -29,7 +29,7 @@ public final class CoreApiModule implements LatticeModule {
         // /lattice reload - re-read config.yml, network.yml, messages.yml, sidebar.yml and menus.yml
         ctx.command().addSyntax((sender, context) -> {
             if (!ManagementCommands.isOperator(sender)) {
-                sender.sendMessage("\u00a7cYou do not have permission to use this command.");
+                sender.sendMessage("\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.");
                 return;
             }
             AdminCommand.reloadConfig(sender);
@@ -78,7 +78,7 @@ public final class CoreApiModule implements LatticeModule {
 
     private static boolean requireOp(CommandSender sender) {
         if (ManagementCommands.isOperator(sender)) return true;
-        sender.sendMessage("\u00a7cYou do not have permission to use this command.");
+        sender.sendMessage("\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.");
         return false;
     }
 

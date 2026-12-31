@@ -4,7 +4,7 @@
 boards:
   main:
     enabled: true
-    title: "&e&lHYPIXEL"
+    title: "&e&lLATTICE"
     lines:
       - "%date%"
       - ""
@@ -12,11 +12,11 @@ boards:
       - "Achievement Points: &e%ap%"
       - "Guild: %guild%"
       - ""
-      - "Hypixel Level: &a%level%"
+      - "Network Level: &a%level%"
       - "Lobby: &a%lobby%"
       - "Players: &a%players%"
       - ""
-      - "&ewww.hypixel.net"
+      - "&e%network%"
 
   bedwars-lobby:
     enabled: true
@@ -36,7 +36,7 @@ boards:
       - "Total Kills: %bw_kills%"
       - "Total Wins: %bw_wins%"
       - ""
-      - "&ewww.hypixel.net"
+      - "&e%network%"
 
   skywars-lobby:
     enabled: true
@@ -55,7 +55,7 @@ boards:
       - "Souls: %sw_souls%"
       - "Tokens: %sw_tokens%"
       - ""
-      - "&ewww.hypixel.net"
+      - "&e%network%"
 
   bedwars-waiting:
     enabled: true
@@ -74,7 +74,7 @@ boards:
       - "&fMode: &a%mode%"
       - "&fVersion: &7v1.6"
       - ""
-      - "&ewww.hypixel.net"
+      - "&e%network%"
 
   bedwars-playing:
     enabled: true
@@ -94,7 +94,7 @@ boards:
         when: "stats"
       - text: ""
         when: "stats"
-      - "&ewww.hypixel.net"
+      - "&e%network%"
 
   skywars-waiting:
     enabled: true
@@ -112,7 +112,7 @@ boards:
       - "&fMap: &a%map%"
       - "&fMode: %mode%"
       - ""
-      - "&ewww.hypixel.net"
+      - "&e%network%"
 
   skywars-playing:
     enabled: true
@@ -132,7 +132,7 @@ boards:
       - "&fMap: &a%map%"
       - "&fMode: %mode%"
       - ""
-      - "&ewww.hypixel.net"
+      - "&e%network%"
 
   # Technique practice. %drill% %level% %levels% %blocks% %best% %done% %session% %players% %id% are filled by the
   # drills; the flags below (beddefence, bridge, fireball, bow, gamesense) let a line belong to one drill only.

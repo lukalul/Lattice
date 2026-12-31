@@ -75,7 +75,7 @@ public final class LatticeConfig {
             List<String> out = new ArrayList<String>();
             for (BoardLine line : lines) {
                 if (!line.when.isEmpty() && (flags == null || !flags.containsAll(line.when))) continue;
-                String text = substitute(line.text, vars);
+                String text = substitute(line.text, vars).replace("%network%", current.networkName);
                 if ("%teams%".equals(text)) {
                     if (teamLines == null) continue;
                     for (String teamLine : teamLines) out.add(color(substitute(teamLine, vars)));
@@ -115,8 +115,8 @@ public final class LatticeConfig {
         public Rank defaultRank = Rank.MVP_PLUS;
         public String defaultPlusColor = "RED";
         public int defaultLevel = 87;
-        public String tabHeader = color("\u00a7bYou are playing on \u00a7e\u00a7lMC.HYPIXEL.NET");
-        public String tabFooter = color("\u00a7bRanks, Boosters & MORE! \u00a7c\u00a7lSTORE.HYPIXEL.NET");
+        public String tabHeader = color("\u00a7bYou are playing on \u00a7e\u00a7lLattice");
+        public String tabFooter = "";
         public int lobbyNumber = 3;
         public int lobbyCount = 12;
         public int lobbyBots = 0;
@@ -154,8 +154,8 @@ public final class LatticeConfig {
         public Map<String, Object> viaRaw = new LinkedHashMap<String, Object>();
 
         // network.yml brand:
-        public String networkName = "MC.HYPIXEL.NET";
-        public String motd = "&e&lHYPIXEL &7- &fBed Wars, SkyWars and more";
+        public String networkName = "Lattice";
+        public String motd = "&e&lLATTICE &7- &fBed Wars, SkyWars and more";
 
         // bots:
         public double averageSkill = -1;
@@ -176,6 +176,9 @@ public final class LatticeConfig {
 
         // skywars:
         public int skywarsMinPlayers = 0;
+        /** Seconds after the cages open: the refills, when Doom brings its first dragon, and the draw. */
+        public int[] skywarsRefills = {180, 300};
+        public int skywarsDoom = 480, skywarsDragonEvery = 30, skywarsEnd = 600;
         public Map<String, Integer> skywarsModeMinPlayers = new LinkedHashMap<String, Integer>();
 
         // watchdog (kept so the section is parsed even though the port has no watchdog)
@@ -488,6 +491,14 @@ public final class LatticeConfig {
                         c.skywarsModeMinPlayers.put(String.valueOf(e.getKey()).toLowerCase(Locale.ROOT),
                                 Math.max(0, n.intValue()));
             }
+            Map<String, Object> ev = map(sw.get("events"));
+            if (ev != null) {
+                if (ev.get("refills") instanceof List<?> l && !l.isEmpty() && l.stream().allMatch(o -> o instanceof Number))
+                    c.skywarsRefills = l.stream().mapToInt(o -> Math.max(1, ((Number) o).intValue())).sorted().toArray();
+                c.skywarsDoom = Math.max(1, intVal(ev.get("doom"), c.skywarsDoom));
+                c.skywarsDragonEvery = Math.max(1, intVal(ev.get("dragon-every"), c.skywarsDragonEvery));
+                c.skywarsEnd = Math.max(c.skywarsDoom + 1, intVal(ev.get("end"), c.skywarsEnd));
+            }
             if (sw.get("min-players") instanceof String s) {
                 try { c.skywarsMinPlayers = Math.max(0, Integer.parseInt(s.trim())); }
                 catch (NumberFormatException ignored) { }
@@ -619,10 +630,19 @@ public final class LatticeConfig {
     /** The configured MOTD as a legacy-coloured string. */
     public static String motdLegacy() { return color(current.motd); }
 
+    /**
+     * Files written by earlier versions carry the name and the address of the network whose games are rebuilt here as
+     * their defaults. This server is not that network, so they are read as its own.
+     */
+    private static String ownName(String yaml) {
+        return yaml.replace("www.hypixel.net", "%network%").replace("&bRanks, Boosters & MORE! &c&lSTORE.HYPIXEL.NET", "")
+                .replace("MC.HYPIXEL.NET", "Lattice").replace("&e&lHYPIXEL", "&e&lLATTICE").replace("Hypixel Level:", "Network Level:");
+    }
+
     public static Map<String, Object> readYaml(Path file) {
         if (file == null || !Files.isRegularFile(file)) return new LinkedHashMap<String, Object>();
         try {
-            Object root = new Yaml().load(Files.readString(file, StandardCharsets.UTF_8));
+            Object root = new Yaml().load(ownName(Files.readString(file, StandardCharsets.UTF_8)));
             Map<String, Object> m = asMap(root);
             return m == null ? new LinkedHashMap<String, Object>() : m;
         } catch (Throwable t) {

@@ -172,7 +172,7 @@ public final class AdminCommand extends Command {
 
     private static void handle(CommandSender s, String[] a) {
         if (!ManagementCommands.isOperator(s)) {
-            s.sendMessage("\u00a7cYou do not have permission to use this command.");
+            s.sendMessage("\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.");
             return;
         }
         if (a.length == 0 || a[0].equalsIgnoreCase("help")) { help(s); return; }
@@ -426,7 +426,7 @@ public final class AdminCommand extends Command {
         LatticeConfig.reload();
         LobbySidebar.applyConfig();
         bedwarsTools(s, BedwarsTools::reload);
-        s.sendMessage("\u00a7aHypixel2020 core config reloaded. Reloaded " + Messages.defaults().size()
+        s.sendMessage("\u00a7aLattice core config reloaded. Reloaded " + Messages.defaults().size()
                 + " message keys, " + Sidebars.names().size() + " sidebars and "
                 + LatticeConfig.get().boards.size() + " sidebar boards from " + LatticeConfig.configFile() + ".");
     }
@@ -817,7 +817,7 @@ public final class AdminCommand extends Command {
     // ------------------------------------------------------------------ helpers
 
     private static void help(CommandSender s) {
-        s.sendMessage("\u00a76Hypixel2020 admin:");
+        s.sendMessage("\u00a76Lattice admin:");
         s.sendMessage("\u00a7e/h2020 games\u00a77 - list running games");
         s.sendMessage("\u00a7e/h2020 create <type> [map]\u00a77 - create a game");
         s.sendMessage("\u00a7e/h2020 addmode <id> <family> <teams> <size>\u00a77 - register a mode");

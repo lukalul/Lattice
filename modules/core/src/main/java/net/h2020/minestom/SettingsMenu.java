@@ -34,7 +34,7 @@ public final class SettingsMenu {
     private static final int MAX_JITTER = PingSimulator.MAX_JITTER;
     private static final int STEP = 5;
 
-    private interface ClickAction { void run(Player p, ClickType type); }
+    interface ClickAction { void run(Player p, ClickType type); }
 
     /** Bed Wars installs this hook so core can import a Quick Buy layout without depending on it. */
     public interface QuickBuyImporter {
@@ -65,7 +65,7 @@ public final class SettingsMenu {
         });
     }
 
-    private static ItemStack item(Material m, String name, String... lore) {
+    static ItemStack item(Material m, String name, String... lore) {
         ItemStack s = ItemStack.of(m).withCustomName(LEGACY.deserialize(name));
         if (lore.length > 0) {
             Component[] ls = new Component[lore.length];
@@ -75,7 +75,7 @@ public final class SettingsMenu {
         return s;
     }
 
-    private static Inventory menu(String title, int rows) {
+    static Inventory menu(String title, int rows) {
         InventoryType type = switch (rows) {
             case 1 -> InventoryType.CHEST_1_ROW;
             case 2 -> InventoryType.CHEST_2_ROW;
@@ -89,7 +89,7 @@ public final class SettingsMenu {
         return inv;
     }
 
-    private static void put(Inventory inv, int slot, ItemStack item, ClickAction action) {
+    static void put(Inventory inv, int slot, ItemStack item, ClickAction action) {
         inv.setItemStack(slot, item);
         if (action != null) MENUS.get(inv).put(slot, action);
     }
@@ -115,10 +115,171 @@ public final class SettingsMenu {
         return click(p, inv, slot, ClickType.LEFT_CLICK);
     }
 
-    // ---------------------------------------------------------------- main settings page
+    // ---------------------------------------------------------------- settings by subject
 
+    /** Opens a menu with its empty slots left empty, as the settings pages have them. */
+    static void show(Player p, Inventory inv) { MenuStyle.open(p, "settings", inv); }
+
+    private static void page(Inventory inv, int slot, Material icon, String name, String about, String more, java.util.function.Consumer<Player> open) {
+        put(inv, slot, item(icon, "\u00a7a" + name, "\u00a77" + about, "\u00a77" + more, "", "\u00a7eClick to view!"), (pl, type) -> open.accept(pl));
+    }
+
+    /** "Settings & Visibility": one icon per subject. */
     public static Inventory open(Player p) {
-        Inventory inv = menu("Settings", 3);
+        Inventory inv = menu("Settings & Visibility", 6);
+        page(inv, 11, Material.IRON_DOOR, "Privacy Settings", "Choose who can message, invite", "and challenge you.", SettingsMenu::openPrivacy);
+        page(inv, 13, Material.WRITABLE_BOOK, "Chat Settings", "Choose what you see and hear", "in chat.", SettingsMenu::openChat);
+        page(inv, 15, Material.PLAYER_HEAD, "Social Settings", "Friend notifications and your", "online status.", SettingsMenu::openSocial);
+        page(inv, 29, Material.COMPASS, "Lobby Settings", "Players, pets, flight and the", "hub you wait in.", SettingsMenu::openLobby);
+        page(inv, 31, Material.DIAMOND_SWORD, "Game Settings", "What happens in and after", "your games.", SettingsMenu::openGame);
+        page(inv, 33, Material.CLOCK, "Connection", "Simulated ping, hubs and the", "Quick Buy import.", SettingsMenu::openServer);
+        put(inv, 48, item(Material.ARROW, "\u00a7aGo Back", "\u00a77To My Profile"), (pl, type) -> LobbyMenus.openProfile(pl));
+        put(inv, 49, item(Material.BARRIER, "\u00a7cClose"), (pl, type) -> pl.closeInventory());
+        show(p, inv);
+        return inv;
+    }
+
+    private static void back(Inventory inv) {
+        put(inv, inv.getSize() - 5, item(Material.ARROW, "\u00a7aGo Back", "\u00a77To Settings & Visibility"), (pl, type) -> open(pl));
+    }
+
+    /** A switch: what it is about above, a dye to click below. */
+    private static void toggle(Inventory inv, int slot, Player p, Prefs.Toggle t, Material icon, java.util.function.Consumer<Player> again) {
+        boolean on = Prefs.on(p.getUuid(), t);
+        List<String> lore = new ArrayList<String>();
+        for (String s : t.about) lore.add("\u00a77" + s);
+        lore.add("");
+        lore.add(on ? "\u00a7eClick to disable!" : "\u00a7eClick to enable!");
+        ClickAction flip = (pl, type) -> {
+            boolean to = !Prefs.on(pl.getUuid(), t);
+            Prefs.set(pl, t, to);
+            pl.sendMessage(Component.text(to ? "\u00a7aYou have toggled the item on!" : "\u00a7cYou have toggled the item off!"));
+            changed(pl, t);
+            again.accept(pl);
+        };
+        String name = (on ? "\u00a7a" : "\u00a7c") + t.title;
+        put(inv, slot, item(icon, name, lore.toArray(new String[0])), flip);
+        put(inv, slot + 9, item(on ? Material.LIME_DYE : Material.GRAY_DYE, name, on ? "\u00a7eClick to disable!" : "\u00a7eClick to enable!"), flip);
+    }
+
+    /** What has to happen at once when a switch changes. */
+    private static void changed(Player p, Prefs.Toggle t) {
+        if (t == Prefs.Toggle.FLIGHT) Lobby.flight(p);
+        if (t == Prefs.Toggle.PETS) Cosmetics.refreshPets();
+    }
+
+    static Inventory openPrivacy(Player p) {
+        Inventory inv = menu("Privacy Settings", 5);
+        Prefs.Privacy[] all = Prefs.Privacy.values();
+        Material[] icons = {Material.PAPER, Material.PLAYER_HEAD, Material.CAKE, Material.IRON_SWORD};
+        for (int i = 0; i < all.length; i++) {
+            Prefs.Privacy what = all[i];
+            Prefs.Level now = Prefs.level(p.getUuid(), what), next = Prefs.next(p.getUuid(), what);
+            String[] lore = {"\u00a77Change " + what.change + ".", "", "\u00a77Current State: " + now.color() + now.name(), "\u00a77" + what.sentence(now), "",
+                    "\u00a7eClick to change to " + next.color() + next.name() + "\u00a7e!"};
+            ClickAction change = (pl, type) -> {
+                Prefs.Level to = Prefs.next(pl.getUuid(), what);
+                Prefs.set(pl, what, to);
+                pl.sendMessage(Component.text("\u00a7a" + what.title + " is now set to " + to.color() + to.name() + "\u00a7a!"));
+                openPrivacy(pl);
+            };
+            Material dye = switch (now.name()) {
+                case "Max" -> Material.RED_DYE;
+                case "High" -> Material.ORANGE_DYE;
+                case "Medium", "Low" -> Material.YELLOW_DYE;
+                default -> Material.LIME_DYE;
+            };
+            put(inv, 10 + 2 * i, item(icons[i], "\u00a7a" + what.title, lore), change);
+            put(inv, 19 + 2 * i, item(dye, "\u00a7a" + what.title, lore), change);
+        }
+        back(inv);
+        show(p, inv);
+        return inv;
+    }
+
+    static Inventory openChat(Player p) {
+        Inventory inv = menu("Chat Settings", 5);
+        toggle(inv, 9, p, Prefs.Toggle.CHAT, Material.WRITABLE_BOOK, SettingsMenu::openChat);
+        toggle(inv, 11, p, Prefs.Toggle.PM_SOUND, Material.NOTE_BLOCK, SettingsMenu::openChat);
+        toggle(inv, 13, p, Prefs.Toggle.PARTY_SOUND, Material.JUKEBOX, SettingsMenu::openChat);
+        toggle(inv, 15, p, Prefs.Toggle.CHAT_ALERTS, Material.NAME_TAG, SettingsMenu::openChat);
+        toggle(inv, 17, p, Prefs.Toggle.JOIN_MESSAGE, Material.OAK_SIGN, SettingsMenu::openChat);
+        back(inv);
+        show(p, inv);
+        return inv;
+    }
+
+    static Inventory openSocial(Player p) {
+        Inventory inv = menu("Social Settings", 5);
+        toggle(inv, 11, p, Prefs.Toggle.FRIEND_NOTICES, Material.PLAYER_HEAD, SettingsMenu::openSocial);
+        Prefs.Status s = Prefs.status(p.getUuid());
+        put(inv, 15, item(Material.BELL, "\u00a7aOnline Status", "\u00a77What your friends see you doing.", "",
+                "\u00a77Current State: " + s.color + s.title, "", "\u00a7eClick to change!"), (pl, type) -> openStatus(pl));
+        back(inv);
+        show(p, inv);
+        return inv;
+    }
+
+    static Inventory openStatus(Player p) {
+        Inventory inv = menu("Online Status", 4);
+        Material[] dyes = {Material.LIME_DYE, Material.YELLOW_DYE, Material.PURPLE_DYE, Material.GRAY_DYE};
+        String[] about = {"Friends see where you are.", "Friends see that you are away.", "Friends see that you are busy.", "Friends see you as offline."};
+        Prefs.Status now = Prefs.status(p.getUuid());
+        for (Prefs.Status s : Prefs.Status.values()) {
+            int i = s.ordinal();
+            put(inv, 10 + 2 * i, item(dyes[i], s.color + s.title, "\u00a77" + about[i], "", s == now ? "\u00a7aCurrently selected!" : "\u00a7eClick to select!"),
+                    (pl, type) -> { Chat.setStatus(pl, s); openStatus(pl); });
+        }
+        back(inv);
+        show(p, inv);
+        return inv;
+    }
+
+    static Inventory openLobby(Player p) {
+        Inventory inv = menu("Lobby Settings", 5);
+        boolean seen = !LobbyVisibility.isHidden(p.getUuid());
+        ClickAction flip = (pl, type) -> {
+            boolean was = LobbyVisibility.isHidden(pl.getUuid()), hidden = LobbyVisibility.toggle(pl);
+            if (was == hidden) pl.sendMessage(Component.text("\u00a7cYou must wait 3 seconds between uses!"));
+            else {
+                pl.sendMessage(Component.text(hidden ? "\u00a7cYou have toggled the item off!" : "\u00a7aYou have toggled the item on!"));
+                if (Lobby.isInLobby(pl)) { LobbyItems.showVisibility(pl, hidden); LobbyVisibility.apply(pl); }
+            }
+            openLobby(pl);
+        };
+        String name = (seen ? "\u00a7a" : "\u00a7c") + "Player Visibility", click = seen ? "\u00a7eClick to disable!" : "\u00a7eClick to enable!";
+        put(inv, 9, item(Material.ENDER_EYE, name, "\u00a77Toggles ability to see players.", "", click), flip);
+        put(inv, 18, item(seen ? Material.LIME_DYE : Material.GRAY_DYE, name, click), flip);
+        toggle(inv, 11, p, Prefs.Toggle.PETS, Material.BONE, SettingsMenu::openLobby);
+        toggle(inv, 13, p, Prefs.Toggle.FLIGHT, Material.FEATHER, SettingsMenu::openLobby);
+        toggle(inv, 15, p, Prefs.Toggle.LOBBY_PROTECTION, Material.SHIELD, SettingsMenu::openLobby);
+        put(inv, 17, item(Material.COMPASS, "\u00a7aLobbies", "\u00a77Choose which hub you wait in.", "", "\u00a7eClick to pick!"), (pl, type) -> openLobbies(pl));
+        back(inv);
+        show(p, inv);
+        return inv;
+    }
+
+    static Inventory openGame(Player p) {
+        Inventory inv = menu("Game Settings", 5);
+        toggle(inv, 10, p, Prefs.Toggle.AUTO_QUEUE, Material.HOPPER, SettingsMenu::openGame);
+        toggle(inv, 12, p, Prefs.Toggle.MAP_SELECTOR, Material.PAPER, SettingsMenu::openGame);
+        toggle(inv, 14, p, Prefs.Toggle.BLOOD, Material.REDSTONE, SettingsMenu::openGame);
+        Prefs.Particles now = Prefs.particles(p.getUuid()), next = Prefs.Particles.values()[(now.ordinal() + 1) % Prefs.Particles.values().length];
+        put(inv, 16, item(Material.BLAZE_POWDER, "\u00a7aParticle Quality", "\u00a77How many particles you see.", "",
+                "\u00a77Current State: " + now.color + now.title, "", "\u00a7eClick to change to " + next.color + next.title + "\u00a7e!"), (pl, type) -> {
+            Prefs.set(pl, next);
+            pl.sendMessage(Component.text(next == Prefs.Particles.NONE ? "\u00a7aDisabled particles!" : "\u00a7aParticle quality set to " + next.color + next.title + "\u00a7a!"));
+            openGame(pl);
+        });
+        back(inv);
+        show(p, inv);
+        return inv;
+    }
+
+    // ---------------------------------------------------------------- connection, hubs and Quick Buy
+
+    public static Inventory openServer(Player p) {
+        Inventory inv = menu("Connection", 3);
         for (int slot = 0; slot < 27; slot++)
             inv.setItemStack(slot, item(Material.GRAY_STAINED_GLASS_PANE, " "));
         MENUS.put(inv, new LinkedHashMap<Integer, ClickAction>());
@@ -155,7 +316,7 @@ public final class SettingsMenu {
                         else if (type == ClickType.SHIFT_CLICK || type == ClickType.START_SHIFT_CLICK)
                             curJitter = Math.min(MAX_JITTER, curJitter + STEP);
                         PingSimulator.set(pl, curPing, curJitter);
-                        open(pl);
+                        openServer(pl);
                     });
         } else {
             put(inv, 11, item(Material.CLOCK, "\u00a7aPing: \u00a7f" + label(ping),
@@ -178,7 +339,7 @@ public final class SettingsMenu {
                         if (type == ClickType.LEFT_CLICK) curJitter = Math.min(MAX_JITTER, curJitter + STEP);
                         else if (type == ClickType.RIGHT_CLICK) curJitter = Math.max(0, curJitter - STEP);
                         PingSimulator.set(pl, curPing, curJitter);
-                        open(pl);
+                        openServer(pl);
                     });
         } else {
             put(inv, 15, item(Material.COMPARATOR,
@@ -186,7 +347,7 @@ public final class SettingsMenu {
                     "\u00a7cSimulated ping is disabled on this server."), null);
         }
 
-        put(inv, 22, item(Material.BARRIER, "\u00a7cClose"), (pl, type) -> pl.closeInventory());
+        put(inv, 22, item(Material.ARROW, "\u00a7aGo Back", "\u00a77To Settings & Visibility"), (pl, type) -> open(pl));
 
         List<String> lobbyLore = new ArrayList<String>(Arrays.asList(
                 "\u00a77Choose which hub you wait in",
@@ -284,7 +445,7 @@ public final class SettingsMenu {
                     "\u00a77" + count + " hub(s) available", "",
                     "\u00a7eClick to choose"), (pl, type) -> openFamily(pl, fam));
         }
-        put(inv, 22, item(Material.ARROW, "\u00a77Back"), (pl, type) -> open(pl));
+        put(inv, 22, item(Material.ARROW, "\u00a77Back"), (pl, type) -> openServer(pl));
         MenuStyle.open(p, "settings", inv);
         return inv;
     }

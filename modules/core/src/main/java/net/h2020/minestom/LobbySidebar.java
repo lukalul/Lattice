@@ -55,11 +55,11 @@ public final class LobbySidebar {
         l.add("Achievement Points: \u00a7e" + Profiles.commas(pr.achievementPoints));
         l.add("Guild: " + (pr.guild == null ? "\u00a77None" : "\u00a7b" + pr.guild));
         l.add("");
-        l.add("Hypixel Level: \u00a7a" + pr.networkLevel);
+        l.add("Network Level: \u00a7a" + pr.networkLevel);
         l.add("Lobby: \u00a7a#" + pr.lobbyNumber);
         l.add("Players: \u00a7a" + shownPlayers);
         l.add("");
-        l.add("\u00a7ewww.hypixel.net");
+        l.add("\u00a7e" + LatticeConfig.get().networkName);
         return l;
     }
 
@@ -92,7 +92,7 @@ public final class LobbySidebar {
             LatticeConfig.Board board = cfg.board("main");
             if (board != null && board.custom && board.enabled)
                 return board.renderTitle(mainVars(pr, MinecraftServerPlayers.fakeNetwork(players)));
-            return "\u00a7e\u00a7lHYPIXEL";
+            return "\u00a7e\u00a7l" + LatticeConfig.get().networkName.toUpperCase(Locale.ROOT);
         }
         String boardName = boardName(key);
         LatticeConfig.Board board = boardName == null ? null : cfg.board(boardName);
@@ -102,7 +102,7 @@ public final class LobbySidebar {
             case Lobby.BEDWARS -> "\u00a7e\u00a7lBED WARS";
             case Lobby.SKYWARS -> "\u00a7e\u00a7lSKYWARS";
             case Lobby.DUELS -> "\u00a7e\u00a7lDUELS";
-            default -> "\u00a7e\u00a7lHYPIXEL";
+            default -> "\u00a7e\u00a7l" + LatticeConfig.get().networkName.toUpperCase(Locale.ROOT);
         };
     }
 
@@ -194,7 +194,7 @@ public final class LobbySidebar {
             l.add("Total Kills: \u00a7a" + Profiles.commas(pr.bwKills));
             l.add("Total Wins: \u00a7a" + Profiles.commas(pr.bwWins));
             l.add("");
-            l.add("\u00a7ewww.hypixel.net");
+            l.add("\u00a7e" + LatticeConfig.get().networkName);
             return l;
         }
         if (Lobby.DUELS.equals(key)) {
@@ -206,7 +206,7 @@ public final class LobbySidebar {
             l.add("\u00a7fClick an NPC");
             l.add("\u00a7a  or /duel <player>");
             l.add("");
-            l.add("\u00a7ewww.hypixel.net");
+            l.add("\u00a7e" + LatticeConfig.get().networkName);
             return l;
         }
         l.add(HypixelFormat.dateLine("skywarslobby" + pr.lobbyNumber));
@@ -222,7 +222,7 @@ public final class LobbySidebar {
         l.add("Souls: \u00a7b" + Profiles.commas(pr.swSouls));
         l.add("Tokens: \u00a72" + Profiles.commas(pr.swTokens));
         l.add("");
-        l.add("\u00a7ewww.hypixel.net");
+        l.add("\u00a7e" + LatticeConfig.get().networkName);
         return l;
     }
 

@@ -9,6 +9,9 @@ import net.h2020.minestom.LatticeGame;
 import net.h2020.minestom.Lobby;
 import net.h2020.minestom.LobbyCommands;
 import net.h2020.minestom.MapCatalog;
+import net.h2020.minestom.MapSelectorMenu;
+import net.h2020.minestom.Party;
+import net.h2020.minestom.Prefs;
 import net.minestom.server.entity.Player;
 
 /**
@@ -55,16 +58,49 @@ public final class PlayAgainFlow {
         return reply == null ? "" : reply;
     }
 
+    /** The Play Again paper: the next game at once, or the map selector for those who set it so. */
+    public static String paper(Player p, MapCatalog catalog, Games games) {
+        LastGame.Entry e = LastGame.of(p);
+        LatticeGame cur = Lobby.gameOf(p);
+        GameModes.Mode mode = cur == null ? null : GameModes.byId(cur.gameModeId());
+        if (mode == null) mode = e != null && e.mode != null ? GameModes.byId(e.mode.id()) : LastMode.of(p);
+        if (mode != null && (mode.family().equals("BEDWARS") || mode.family().equals("SKYWARS"))
+                && Prefs.on(p.getUuid(), Prefs.Toggle.MAP_SELECTOR)) {
+            MapSelectorMenu.open(p, mode.id());
+            return "";
+        }
+        return requeue(p, catalog, games);
+    }
+
+    private static final int AUTO_SECONDS = 3;
+    private static MapCatalog maps;
+    private static Games running;
+
+    /** Into the next game by itself, for those who want it; a party goes where its leader goes. */
+    private static void autoQueue(Player p) {
+        if (Lobby.isBot(p) || maps == null || !Prefs.on(p.getUuid(), Prefs.Toggle.AUTO_QUEUE) || !Party.leads(p)) return;
+        var over = p.getInstance();
+        p.sendMessage(net.kyori.adventure.text.Component.text("\u00a7aAuto Queue: the next game starts for you in \u00a7e" + AUTO_SECONDS + "\u00a7a seconds."));
+        net.minestom.server.MinecraftServer.getSchedulerManager().buildTask(() -> {
+            if (!p.isOnline() || p.getInstance() != over) return;
+            String reply = requeue(p, maps, running);
+            if (!reply.isEmpty()) p.sendMessage(net.kyori.adventure.text.Component.text(reply));
+        }).delay(net.minestom.server.timer.TaskSchedule.seconds(AUTO_SECONDS)).schedule();
+    }
+
     /** Give the end-screen paper and the clickable prompt for a finished game. */
     public static void giveAndPrompt(Player p, boolean win, boolean bedWars) {
         if (p == null) return;
         PlayAgain.giveItem(p);
         PlayAgain.sendPrompt(p, win, bedWars);
+        autoQueue(p);
     }
 
     /** Install the core /playagain hook once the api module has a catalog and games registry. */
     public static void install(MapCatalog catalog, Games games) {
         ApiModes.install();
+        maps = catalog;
+        running = games;
         LobbyCommands.setPlayAgainHandler(p -> requeue(p, catalog, games));
     }
 }

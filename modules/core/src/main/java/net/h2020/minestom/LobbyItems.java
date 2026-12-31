@@ -50,7 +50,7 @@ public final class LobbyItems {
     }
 
     public static ItemStack visibility(boolean hidden) {
-        return item(Material.LIME_DYE, hidden ? HIDDEN : VISIBLE,
+        return item(hidden ? Material.GRAY_DYE : Material.LIME_DYE, hidden ? HIDDEN : VISIBLE,
                 "\u00a77Right-click to toggle player visibility!");
     }
 

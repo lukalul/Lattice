@@ -30,6 +30,8 @@ public final class GameStart {
         default Object createGame(Games games, MapInfo map, GameModes.Mode mode) { return null; }
         /** Join an existing waiting game of this mode, fullest first (Bukkit findJoinable); null when none. */
         default String joinWaiting(Games games, Player player, GameModes.Mode mode) { return null; }
+        /** Put a player who has left everything else into this waiting game, private or not. */
+        default boolean enter(Games games, Player player, LatticeGame game) { return game.addPlayer(player); }
     }
 
     private static final Map<String, Launcher> LAUNCHERS = new LinkedHashMap<String, Launcher>();
@@ -42,8 +44,77 @@ public final class GameStart {
         LAUNCHERS.put(family.toUpperCase(Locale.ROOT), launcher);
     }
 
+    private static Launcher launcher(String family) {
+        String f = family == null ? "" : family.toUpperCase(Locale.ROOT);
+        return LAUNCHERS.get(f.startsWith("BEDWARS") ? "BEDWARS" : f);
+    }
+
+    private static boolean waits(LatticeGame g) { return g.gameState().equals("WAITING") || g.gameState().equals("COUNTDOWN"); }
+
+    /** Into this waiting game, if there is room; a bot gives up its seat for it. */
+    public static boolean enter(Player player, LatticeGame game) {
+        Launcher l = launcher(game.family());
+        if (l == null || !waits(game) || !BotSeats.room(game, player)) return false;
+        Lobby.enterGame(player);
+        if (l.enter(Games.current(), player, game)) return true;
+        Lobby.send(player);
+        return false;
+    }
+
+    /** The waiting game this player has a place in. */
+    private static LatticeGame seat(Games games, Player player) {
+        for (Object o : games.all()) if (o instanceof LatticeGame g && waits(g) && g.holds(player.getUuid())) return g;
+        return null;
+    }
+
+    /**
+     * Queue somebody and their party. The leader goes first, into a game with room for all, and the others follow at
+     * once. A private party gets a game of its own that nobody else and no bot finds.
+     */
+    private static String together(Games games, Player player, GameModes.Mode mode, MapInfo map, java.util.function.Supplier<String> alone) {
+        if (Lobby.isBot(player)) return alone.get();
+        String no = Party.denial(player, mode);
+        if (no != null) return no;
+        Party party = Party.of(player);
+        boolean many = party != null && party.size() > 1;
+        String said;
+        if (many && party.privateGame()) {
+            said = "\u00a7cThis game cannot be private.";
+            if (map != null && create(games, map, mode) instanceof LatticeGame own) {
+                own.makePrivate("P" + own.gameId(), party.size());
+                LastMode.record(player, mode);
+                if (own.privateCode() != null && enter(player, own)) said = "";
+                else own.shutdown();
+            }
+        } else {
+            BotSeats.bring(player.getUuid(), many ? party.size() : 1);
+            try { said = alone.get(); } finally { BotSeats.bring(player.getUuid(), 1); }
+        }
+        LatticeGame game = seat(games, player);
+        if (game == null) return said == null || said.isEmpty() || said.startsWith("\u00a7") || mode.family().equals("PRACTICE") ? said : "\u00a7c" + said;
+        if (many) for (Player m : party.online()) {
+            if (m == player) continue;
+            if (enter(m, game)) m.sendMessage(net.kyori.adventure.text.Component.text("\u00a7aSending you to " + server(game) + "!"));
+            else m.sendMessage(net.kyori.adventure.text.Component.text("\u00a7cThere are no servers that have enough room for a party right now! Try again in a moment!"));
+        }
+        return "\u00a7aSending you to " + server(game) + "!";
+    }
+
+    /** What a game is called as a server of its own, "mini12A". */
+    public static String server(LatticeGame game) {
+        int n = System.identityHashCode(game);
+        return "mini" + (1 + Math.floorMod(n, 250)) + (char) ('A' + Math.floorMod(n / 250, 26));
+    }
+
     /** Start the game for a mode on a random arena of its family that seats that team count. */
     public static String byMode(Games games, MapCatalog catalog, Player player, GameModes.Mode mode) {
+        List<MapInfo> own = Lobby.isBot(player) || mode.family().equalsIgnoreCase("PRACTICE") ? List.of() : catalog.arenas(mode);
+        if (own.isEmpty() && mode.family().equalsIgnoreCase("DUELS")) own = catalog.arenas("DUELS");
+        MapInfo any = own.isEmpty() ? null : own.get(ThreadLocalRandom.current().nextInt(own.size()));
+        return together(games, player, mode, any, () -> alone(games, catalog, player, mode));
+    }
+
+    private static String alone(Games games, MapCatalog catalog, Player player, GameModes.Mode mode) {
         LatticeGame from = Lobby.gameOf(player);
         if (from != null && !from.isGhost(player) && mode.id().equalsIgnoreCase(from.gameModeId())
                 && (from.gameState().equals("WAITING") || from.gameState().equals("COUNTDOWN")))
@@ -93,6 +164,10 @@ public final class GameStart {
 
     /** The same for a map picked for a mode, which decides team size and seats. */
     public static String byMap(Games games, Player player, MapInfo map, GameModes.Mode mode) {
+        return together(games, player, mode, map, () -> onMap(games, player, map, mode));
+    }
+
+    private static String onMap(Games games, Player player, MapInfo map, GameModes.Mode mode) {
         boolean insane = mode.family().equalsIgnoreCase("SKYWARS") && mode.id().contains("insane");
         Launcher l = LAUNCHERS.get(map.family().toUpperCase(Locale.ROOT));
         if (l == null) return "No game for family " + map.family() + ".";

@@ -56,21 +56,14 @@ public final class LobbyVisibility {
         return isHidden(player);
     }
 
+    /** Does {@code viewer} see {@code other}? Only in lobbies can players be hidden. */
+    static boolean sees(Player viewer, Player other) {
+        return !isHidden(viewer.getUuid()) || !Lobby.isInLobby(viewer) || !Lobby.isInLobby(other);
+    }
+
+    /** Lets everybody around a player be looked at anew by the rule above. */
     public static void apply(Player viewer) {
         if (viewer.getInstance() == null) return;
-        boolean hide = isHidden(viewer.getUuid());
-        for (Player other : viewer.getInstance().getPlayers()) {
-            if (other == viewer) continue;
-            if (hide) payerHide(viewer, other);
-            else payerShow(viewer, other);
-        }
-    }
-
-    private static void payerHide(Player viewer, Player other) {
-        try { other.removeViewer(viewer); } catch (Throwable ignored) { }
-    }
-
-    private static void payerShow(Player viewer, Player other) {
-        try { other.addViewer(viewer); } catch (Throwable ignored) { }
+        for (Player other : viewer.getInstance().getPlayers()) if (other != viewer) other.updateViewableRule();
     }
 }

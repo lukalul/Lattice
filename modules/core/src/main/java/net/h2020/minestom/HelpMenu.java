@@ -22,6 +22,9 @@ public final class HelpMenu {
             {"/playagain", "Another game of the last mode"},
             {"/rejoin", "Back into a running game after a lost connection"},
             {"/lattice replay list", "Your recorded games"},
+            {"/party ", "Play together: /party <player>, then /party help"},
+            {"/friend ", "Your friends: /friend add <player>, /friend list"},
+            {"/msg ", "Private message: /msg <player> <message>, answer with /r"},
             {"/settings", "Your settings"},
             {"/lobby", "Back to the lobby (aliases /l, /hub)"},
             {"/shout ", "Bed Wars: talk to every team in team modes"},
@@ -66,7 +69,7 @@ public final class HelpMenu {
         boolean admin = ManagementCommands.isOperator(s);
         s.sendMessage("\u00a76\u00a7m-----------------------------------------------------");
         if (!page2 || !admin) {
-            s.sendMessage("\u00a7e\u00a7lHypixel 2020 \u00a77- click a command to use it");
+            s.sendMessage("\u00a7e\u00a7lLattice \u00a77- click a command to use it");
             section(s, "Playing", PLAY);
             s.sendMessage("\u00a77Or use the \u00a7acompass\u00a77 / the NPCs in the lobby.");
             if (admin) {
@@ -74,7 +77,7 @@ public final class HelpMenu {
                 line(s, "/help 2", "\u00a7bNext page: bots & Watchdog tools", true);
             }
         } else {
-            s.sendMessage("\u00a7e\u00a7lHypixel 2020 \u00a77- bots & Watchdog (page 2)");
+            s.sendMessage("\u00a7e\u00a7lLattice \u00a77- bots & Watchdog (page 2)");
             section(s, "Bots & Watchdog (admin)", TOOLS);
             line(s, "/help", "\u00a7bBack to page 1", true);
         }

@@ -1,11 +1,11 @@
 # Server identity. This is the file that makes the base look like a particular network: change it and the same
-# games, maps and bots present as a different server. Everything here is optional; the Hypixel values are defaults.
+# games, maps and bots present as a different server. Everything here is optional; these are the defaults.
 
 brand:
-  name: "MC.HYPIXEL.NET"
-  tab-header: "&bYou are playing on &e&lMC.HYPIXEL.NET"
-  tab-footer: "&bRanks, Boosters & MORE! &c&lSTORE.HYPIXEL.NET"
-  motd: "&e&lHYPIXEL &7- &fBed Wars, SkyWars and more"
+  name: "Lattice"
+  tab-header: "&bYou are playing on &e&lLattice"
+  tab-footer: ""
+  motd: "&e&lLATTICE &7- &fBed Wars, SkyWars and more"
   fake-player-counts: false
   lobby-number: 3
 

@@ -400,6 +400,33 @@ public final class Lobby {
         enter(p, key);
     }
 
+    /** Into the very lobby another player stands in, whatever hub is picked for it. */
+    static boolean follow(Player p, InstanceContainer to) {
+        String key = familyOf(to);
+        if (key == null) return false;
+        Pos at = spawnFor(key);
+        for (Map.Entry<String, InstanceContainer> e : CHOICE_INSTANCES.entrySet())
+            if (e.getValue() == to) at = CHOICE_SPAWNS.get(e.getKey());
+        if (at == null) return false;
+        leaveGame(p);
+        fresh(p);
+        p.setGameMode(GameMode.ADVENTURE);
+        if (p.getInstance() == to) p.teleport(at);
+        else p.setInstance(to, at);
+        enter(p, key);
+        return true;
+    }
+
+    /** Flight in lobbies for those who may have it and want it. */
+    static void flight(Player p) {
+        if (isBot(p) || !isInLobby(p) || p.getGameMode() != GameMode.ADVENTURE) return;
+        Rank r = Profiles.get(p).rank;
+        boolean fly = r != null && r != Rank.NONE && Prefs.on(p.getUuid(), Prefs.Toggle.FLIGHT);
+        if (p.isAllowFlying() == fly) return;
+        p.setAllowFlying(fly);
+        if (!fly) p.setFlying(false);
+    }
+
     private static String choiceKey(String family, String world) {
         return family.toUpperCase(java.util.Locale.ROOT) + "|" + world.toLowerCase(java.util.Locale.ROOT);
     }
@@ -538,6 +565,13 @@ public final class Lobby {
                 LobbyNametag.apply(p, pr);
                 LobbyVisibility.sync(p);
                 broadcastJoin(p);
+                // the world is still on its way: whoever is in it already counts as there one tick later
+                MinecraftServer.getSchedulerManager().buildTask(() -> {
+                    if (!p.isOnline()) return;
+                    flight(p);
+                    if (isInLobby(p)) LobbyNametag.keep(p);
+                })
+                        .delay(net.minestom.server.timer.TaskSchedule.tick(5)).schedule();
             }
         } catch (Throwable ignored) { }
     }
@@ -582,7 +616,7 @@ public final class Lobby {
         p.setAllowFlying(false);
         p.setVelocity(net.minestom.server.coordinate.Vec.ZERO);
         io.github.term4.polyp.mechanics.damage.types.fall.FallDamage.resetFallDistance(p);
-        p.updateViewableRule(viewer -> true);
+        p.updateViewableRule(viewer -> LobbyVisibility.sees(viewer, p));
         p.updateViewerRule();
     }
 
@@ -646,6 +680,7 @@ public final class Lobby {
     /** MVP+/MVP++ join line in the lobby the player is in (main's LobbyManager.joinMessage). */
     public static void broadcastJoin(Player p) {
         if (p == null || !isInLobby(p) || isBot(p)) return;
+        if (!Prefs.on(p.getUuid(), Prefs.Toggle.JOIN_MESSAGE)) return;
         Profiles.Profile d = Profiles.get(p);
         String msg;
         if (d.rank == Rank.MVP_PLUS_PLUS) {

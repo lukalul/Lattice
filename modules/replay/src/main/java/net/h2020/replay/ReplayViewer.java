@@ -238,7 +238,7 @@ public final class ReplayViewer {
     public static void command(CommandSender s, String[] a) {
         String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "list";
         if (!net.h2020.minestom.ManagementCommands.isOperator(s) && (!OPEN.contains(sub) || a.length > 4)) {
-            send(s, "\u00a7cYou do not have permission to use this command.");
+            send(s, "\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.");
             return;
         }
         if (sub.equals("chatdump")) {

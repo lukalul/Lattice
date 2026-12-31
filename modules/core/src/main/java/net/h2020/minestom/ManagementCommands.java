@@ -52,7 +52,7 @@ import java.util.function.BiConsumer;
  */
 public final class ManagementCommands {
 
-    private static final String NO_PERM = "\u00a7cYou do not have permission to use this command.";
+    private static final String NO_PERM = "\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.";
     private static final String[] MODES = {"survival", "creative", "adventure", "spectator"};
 
     /** normalized gamerule name (lowercase, no underscores) -> registry key. */
@@ -118,8 +118,6 @@ public final class ManagementCommands {
                 command("gamerule", new String[]{"gr"}, ManagementCommands::gamerule),
                 command("list", new String[0], ManagementCommands::list),
                 command("say", new String[0], ManagementCommands::say),
-                command("tell", new String[]{"w", "whisper"}, ManagementCommands::tell),
-                command("msg", new String[]{"m"}, ManagementCommands::tell),
                 command("heal", new String[0], ManagementCommands::heal),
                 command("feed", new String[0], ManagementCommands::feed),
                 command("fly", new String[0], ManagementCommands::fly),
@@ -745,7 +743,7 @@ public final class ManagementCommands {
         s.sendMessage("\u00a7aSet gamerule " + a[0] + " to " + value + ".");
     }
 
-    // ------------------------------------------------------------------ /list /say /tell
+    // ------------------------------------------------------------------ /list /say
 
     private static void list(CommandSender s, String[] a) {
         Collection<Player> online = onlinePlayers();
@@ -769,17 +767,6 @@ public final class ManagementCommands {
         Set<Player> targets = onlinePlayers();
         if (s instanceof Player p) targets.add(p);
         for (Player p : targets) p.sendMessage(line);
-    }
-
-    private static void tell(CommandSender s, String[] a) {
-        if (a.length < 2) { deny(s, "Usage: /tell <player> <message>"); return; }
-        Player t = findPlayer(a[0]);
-        if (t == null) { deny(s, "Unknown player " + a[0]); return; }
-        String msg = join(a, 1);
-        String from = s instanceof Player p ? p.getUsername() : "Console";
-        t.sendMessage("\u00a77[\u00a7f" + from + " \u00a77-> \u00a7fyou\u00a77] \u00a7f" + msg);
-        if (!(s instanceof Player sp) || sp != t)
-            s.sendMessage("\u00a77[\u00a7fyou \u00a77-> \u00a7f" + t.getUsername() + "\u00a77] \u00a7f" + msg);
     }
 
     // ------------------------------------------------------------------ /heal /feed /fly /speed
@@ -1049,7 +1036,9 @@ public final class ManagementCommands {
         out.add(" \u00a7e/spectate <player> \u00a78- \u00a77Spectate a player");
         out.add(" \u00a7e/settings \u00a78- \u00a77Open the settings menu");
         out.add(" \u00a7e/list \u00a78- \u00a77Players online");
-        out.add(" \u00a7e/tell <player> <message> \u00a78- \u00a77Private message (/msg)");
+        out.add(" \u00a7e/msg <player> <message> \u00a78- \u00a77Private message, answered with /r");
+        out.add(" \u00a7e/party \u00a78- \u00a77Queue together (/p)");
+        out.add(" \u00a7e/friend \u00a78- \u00a77Your friends (/f)");
         if (admin) {
             out.add("\u00a76Server management (operator):");
             out.add(" \u00a7e/tps \u00a78- \u00a77TPS and tick time");

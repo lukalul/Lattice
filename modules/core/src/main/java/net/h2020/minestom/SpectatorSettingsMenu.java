@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Functional spectator settings (night vision, fly speed, flight) behind the spectator hotbar book. */
+/** Functional spectator settings (night vision, fly speed, flight) behind the spectator hotbar comparator. */
 public final class SpectatorSettingsMenu {
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
@@ -47,6 +47,10 @@ public final class SpectatorSettingsMenu {
         return s;
     }
 
+    private static String speedName(int index) {
+        return index == 1 ? "No Speed" : "Speed " + new String[]{"I", "II", "III", "IV"}[Math.min(index, 5) - 2];
+    }
+
     public static int speedIndex(Player p) {
         return SPEED_INDEX.getOrDefault(p.getUuid(), 1);
     }
@@ -63,17 +67,19 @@ public final class SpectatorSettingsMenu {
         actions.put(10, () -> {
             boolean now = !NIGHT_VISION.getOrDefault(p.getUuid(), false);
             NIGHT_VISION.put(p.getUuid(), now);
+            p.sendMessage(Component.text(now ? "\u00a7aYou now have night vision!" : "\u00a7cYou no longer have night vision!"));
             apply(p);
             MenuStyle.open(p, "spectator-settings", build(p));
         });
 
         int idx = speedIndex(p);
-        inv.setItemStack(12, item(Material.FEATHER, "\u00a7aSpeed: \u00a7e" + idx,
-                "\u00a77Change your spectator flight speed.", "\u00a77Levels 1-5."));
+        inv.setItemStack(12, item(Material.FEATHER, "\u00a7a" + speedName(idx),
+                "\u00a77Change your spectator flight speed.", "\u00a77No Speed up to Speed IV."));
         actions.put(12, () -> {
             int next = speedIndex(p) + 1;
             if (next > SPEEDS.length) next = 1;
             SPEED_INDEX.put(p.getUuid(), next);
+            p.sendMessage(Component.text(next == 1 ? "\u00a7cYou no longer have any speed effects!" : "\u00a7aYou now have " + speedName(next) + "!"));
             apply(p);
             MenuStyle.open(p, "spectator-settings", build(p));
         });

@@ -165,7 +165,7 @@ public final class LobbyCommands {
             target = game.family();
         }
         if (game != null && "PLAYING".equalsIgnoreCase(game.gameState()) && !game.isGhost(p)
-                && p.getGameMode() != GameMode.SPECTATOR) {
+                && p.getGameMode() != GameMode.SPECTATOR && Prefs.on(p.getUuid(), Prefs.Toggle.LOBBY_PROTECTION)) {
             long now = System.currentTimeMillis();
             Long at = LOBBY_CONFIRM.get(p.getUuid());
             if (at == null || now - at > LOBBY_CONFIRM_MS) {

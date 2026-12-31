@@ -26,8 +26,8 @@ core:
   default-level: 87
 
   tab:
-    header: "&bYou are playing on &e&lMC.HYPIXEL.NET"
-    footer: "&bRanks, Boosters & MORE! &c&lSTORE.HYPIXEL.NET"
+    header: "&bYou are playing on &e&lLattice"
+    footer: ""
 
   # Colour codes use &. Lobby instance number shown on the main lobby scoreboard ("Lobby: #3") and how many lobbies the selector lists.
   lobby-number: 3
@@ -116,6 +116,14 @@ bedwars:
   countdown: 20
   full-countdown: 10
   respawn-seconds: 5
+
+# SkyWars event times, in seconds after the cages open.
+skywars:
+  events:
+    refills: [180, 300]   # the last one puts an ender pearl into every chest
+    doom: 480             # the first ender dragon
+    dragon-every: 30      # another one each time
+    end: 600              # nobody won: a draw
 
 # Via protocol translation module: 1.8 clients connect to bind-address (default 25566) and are translated in-process
 # onto the modern Minestom server (ViaVersion + ViaBackwards + ViaRewind, rewritten from this section on boot).

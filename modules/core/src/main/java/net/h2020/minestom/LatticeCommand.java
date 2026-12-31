@@ -135,7 +135,7 @@ public final class LatticeCommand extends Command {
         // /lattice level <player> <level> - set a player's network level (persisted with the profile)
         addSyntax((sender, context) -> {
             if (!ManagementCommands.isOperator(sender)) {
-                sender.sendMessage("\u00a7cYou do not have permission to use this command.");
+                sender.sendMessage("\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.");
                 return;
             }
             Player t = findPlayer(context.get("player"));
@@ -225,7 +225,7 @@ public final class LatticeCommand extends Command {
 
     private static boolean requireOp(net.minestom.server.command.CommandSender sender) {
         if (ManagementCommands.isOperator(sender)) return true;
-        sender.sendMessage("\u00a7cYou do not have permission to use this command.");
+        sender.sendMessage("\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.");
         return false;
     }
 
@@ -239,7 +239,7 @@ public final class LatticeCommand extends Command {
     private static void setRank(net.minestom.server.command.CommandSender sender, String playerName,
                                 String rankRaw, String plusColor) {
         if (!ManagementCommands.isOperator(sender)) {
-            sender.sendMessage("\u00a7cYou do not have permission to use this command.");
+            sender.sendMessage("\u00a7cI'm sorry, but you do not have permission to perform this command. Please contact the server administrators if you believe that this is in error.");
             return;
         }
         Player t = findPlayer(playerName);

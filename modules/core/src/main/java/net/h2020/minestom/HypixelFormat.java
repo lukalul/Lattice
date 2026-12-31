@@ -106,4 +106,33 @@ public final class HypixelFormat {
             return new SimpleDateFormat("MM/dd/yy").format(new Date());
         return d.trim();
     }
+
+    /** A line moved to the middle of the chat window. */
+    public static String center(String msg) {
+        int px = 0;
+        boolean code = false, bold = false;
+        for (char c : msg.toCharArray()) {
+            if (c == '\u00a7') { code = true; continue; }
+            if (code) {
+                code = false;
+                char l = Character.toLowerCase(c);
+                if (l == 'l') bold = true;
+                else if (l == 'r' || (l >= '0' && l <= '9') || (l >= 'a' && l <= 'f')) bold = false;
+                continue;
+            }
+            int w = switch (c) {
+                case 'i', '!', ',', '.', ':', ';', '|', '\'' -> 1;
+                case 'l', '`' -> 2;
+                case 'I', 't', '[', ']', ' ', '"' -> 3;
+                case 'f', 'k', '(', ')', '{', '}', '<', '>', '*' -> 4;
+                case '@', '~' -> 6;
+                default -> c > 127 ? 7 : 5;
+            };
+            px += w + (bold ? 2 : 1);
+        }
+        return " ".repeat(Math.max(0, (154 - px / 2) / 4)) + msg;
+    }
+
+    /** The green frame around a game's first and last words. */
+    public static final String BAR = "\u00a7a\u00a7l" + "\u25ac".repeat(80);
 }

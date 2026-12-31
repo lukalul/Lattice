@@ -82,7 +82,7 @@ public final class LobbyMenus {
     public static void openGameMenu(Player p) {
         Inventory inv = menu("\u00a78Game Menu", 6);
         int players = PlayerCounts.network();
-        put(inv, 4, item(Material.PLAYER_HEAD, "\u00a7aHypixel Network",
+        put(inv, 4, item(Material.PLAYER_HEAD, "\u00a7a" + LatticeConfig.get().networkName,
                 "\u00a77Players online: \u00a7a" + Profiles.commas(players), "",
                 "\u00a77Select a game below to connect",
                 "\u00a77to its lobby!"), pl -> { });
@@ -166,7 +166,7 @@ public final class LobbyMenus {
                     Lobby.send(pl);
                 });
         fill(inv, Material.GRAY_STAINED_GLASS_PANE);
-        inv.setItemStack(4, item(Material.PLAYER_HEAD, "\u00a7aHypixel Network",
+        inv.setItemStack(4, item(Material.PLAYER_HEAD, "\u00a7a" + LatticeConfig.get().networkName,
                 "\u00a77Players online: \u00a7a" + players, "",
                 "\u00a77Select a game below to connect",
                 "\u00a77to its lobby!"));
@@ -193,7 +193,7 @@ public final class LobbyMenus {
         int toGo = (int) Math.round(need * (1.0 - Math.max(0, Math.min(1, pr.levelProgress))));
         put(inv, 13, item(Material.PLAYER_HEAD, "\u00a7aCharacter Information",
                 "\u00a77Rank: " + pr.rankDisplay(),
-                "\u00a77Hypixel Level: \u00a76" + pr.networkLevel,
+                "\u00a77Network Level: \u00a76" + pr.networkLevel,
                 "\u00a77Experience until next Level: \u00a76" + Profiles.commas(toGo),
                 "\u00a77Achievement Points: \u00a7e" + Profiles.commas(pr.achievementPoints),
                 "\u00a77Quests Completed: \u00a76" + Profiles.commas(pr.achievementPoints / 7),
@@ -237,14 +237,13 @@ public final class LobbyMenus {
                 });
         put(inv, 31, item(Material.BOOK, "\u00a7aQuests & Challenges",
                 "\u00a77Complete quests and challenges to",
-                "\u00a77earn Hypixel Experience and coins."), pl -> {
+                "\u00a77earn Network Experience and coins."), pl -> {
                     pl.closeInventory();
                     pl.sendMessage(Component.text("\u00a7cQuests is not available on this server!"));
                 });
         put(inv, 32, item(Material.PLAYER_HEAD, "\u00a7aSocial",
-                "\u00a77Manage your friends, party and guild."), pl -> {
-                    pl.closeInventory();
-                    pl.sendMessage(Component.text("\u00a7cSocial is not available on this server!"));
+                "\u00a77Manage your friends and party."), pl -> {
+                    SocialMenu.openFriends(pl, 1);
                 });
         put(inv, 33, item(Material.POTION, "\u00a7aNetwork Boosters",
                 "\u00a77Activate Network Boosters to give",
@@ -253,7 +252,9 @@ public final class LobbyMenus {
                     pl.sendMessage(Component.text("\u00a7cNetwork Boosters is not available on this server!"));
                 });
         put(inv, 34, item(Material.COMPARATOR, "\u00a7aSettings & Visibility",
-                "\u00a77Customise your Hypixel experience."), pl -> {
+                "\u00a77Allows you to edit and control",
+                "\u00a77various personal settings.", "",
+                "\u00a7eClick to edit your settings!"), pl -> {
                     pl.closeInventory();
                     SettingsMenu.open(pl);
                 });
@@ -359,7 +360,7 @@ public final class LobbyMenus {
                     });
         }
         put(inv, 40, item(Material.EMERALD, "\u00a77Total Coins: \u00a76" + Profiles.commas(bw ? pr.bwCoins : pr.swCoins),
-                "\u00a76https://store.hypixel.net"), pl -> { });
+                "\u00a77Earned by playing."), pl -> { });
         fill(inv, Material.GRAY_STAINED_GLASS_PANE);
         MenuStyle.open(p, "lobby-shop", inv);
     }

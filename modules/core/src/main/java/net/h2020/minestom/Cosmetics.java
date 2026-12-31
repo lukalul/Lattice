@@ -129,7 +129,7 @@ public final class Cosmetics {
 
         // ---- SkyWars shop ----
         entry("kit_knight", "Knight Kit", "Select the Knight SkyWars kit.", Material.GOLDEN_SWORD, 500, "sw_kits");
-        entry("kit_archer", "Archer Kit", "Select the Archer SkyWars kit.", Material.BOW, 500, "sw_kits");
+        entry("kit_archer", "Hunter Kit", "Select the Hunter SkyWars kit.", Material.BOW, 500, "sw_kits");
         entry("kit_armorer", "Armorer Kit", "Select the Armorer SkyWars kit.", Material.GOLDEN_CHESTPLATE, 500, "sw_kits");
         entry("kit_scout", "Scout Kit", "Select the Scout SkyWars kit.", Material.DIAMOND_BOOTS, 500, "sw_kits");
         entry("kit_ecologist", "Ecologist Kit", "Select the Ecologist SkyWars kit.", Material.OAK_SAPLING, 500, "sw_kits");
@@ -416,12 +416,19 @@ public final class Cosmetics {
         try { e.setHasPhysics(false); } catch (Throwable ignored) { }
         e.setCustomName(net.kyori.adventure.text.Component.text("\u00a7b" + ENTRIES.get(want).name));
         e.setCustomNameVisible(true);
+        if (!isMount(want)) e.updateViewableRule(viewer -> viewer == p || Prefs.on(viewer.getUuid(), Prefs.Toggle.PETS));
         e.setInstance(p.getInstance(), companionSpot(p)).join();
         COMPANIONS.put(p.getUuid(), e);
         COMPANION_IDS.put(p.getUuid(), want);
         if (isMount(want)) {
             try { e.addPassenger(p); } catch (Throwable ignored) { }
         }
+    }
+
+    /** Somebody wants to see pets again, or no more. */
+    static void refreshPets() {
+        for (Map.Entry<UUID, Entity> e : COMPANIONS.entrySet())
+            if (!isMount(COMPANION_IDS.get(e.getKey())) && !e.getValue().isRemoved()) e.getValue().updateViewableRule();
     }
 
     private static Pos companionSpot(Player p) {

@@ -42,6 +42,9 @@ public interface LatticeGame {
     /** Somebody lost the connection and may still come back to this game. */
     default boolean awaitsReturn() { return false; }
 
+    /** Has this player a place in the game, waiting or playing? */
+    default boolean holds(UUID player) { return false; }
+
     /** Take a player out of the game. */
     void leave(UUID player);
 

@@ -19,15 +19,25 @@ public final class BotSeats {
 
     private static volatile Keeper keeper;
 
+    /** Those who bring others along, and how many seats that takes. */
+    private static final java.util.Map<java.util.UUID, Integer> WITH = new java.util.concurrent.ConcurrentHashMap<>();
+
     private BotSeats() { }
+
+    /** From now on {@code player} looks for a game with room for this many; 1 to look for themselves again. */
+    static void bring(java.util.UUID player, int seats) {
+        if (seats > 1) WITH.put(player, seats);
+        else WITH.remove(player);
+    }
 
     public static void keeper(Keeper k) { keeper = k; }
 
     /** A free seat for this player, or for a real one also a bot's seat. */
     public static boolean room(LatticeGame game, Player player) {
-        if (game.gamePlayerCount() < game.maxPlayers()) return true;
+        int need = player == null ? 1 : WITH.getOrDefault(player.getUuid(), 1), free = game.maxPlayers() - game.gamePlayerCount();
+        if (free >= need) return true;
         Keeper k = keeper;
-        return k != null && player != null && !Lobby.isBot(player) && k.bots(game) > 0;
+        return k != null && player != null && !Lobby.isBot(player) && free + k.bots(game) >= need;
     }
 
     /** Make sure of a free seat: in a full game a bot leaves for a real player. False when it stays full. */
