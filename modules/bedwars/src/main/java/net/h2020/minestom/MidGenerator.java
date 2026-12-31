@@ -3,7 +3,6 @@ package net.h2020.minestom;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.ItemEntity;
-import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
@@ -47,10 +46,8 @@ public final class MidGenerator {
     /** The three floating lines over the pad: "Tier II", "Diamond", "Spawns in 12 seconds!" (Bukkit Generator). */
     private net.h2020.api.npc.Hologram holo;
     private final List<String> holoLines = new ArrayList<String>();
-    /** The spinning, bobbing block over the pad (Bukkit Generator armor-stand display). */
+    /** The turning block over the pad. */
     private Entity display;
-    private double angle;
-    private final double phase = Math.random() * Math.PI * 2;
 
     public MidGenerator(Kind kind, Pos at, boolean bigMode) {
         this.kind = kind;
@@ -72,48 +69,36 @@ public final class MidGenerator {
         holoLines.add(tierText());
         holoLines.add(kind == Kind.DIAMOND ? "\u00a7b\u00a7lDiamond" : "\u00a72\u00a7lEmerald");
         holoLines.add(timerText());
-        holo = new net.h2020.api.npc.Hologram(instance, at.add(0, 3.45, 0), holoLines);
-        for (Player p : instance.getPlayers()) holo.show(p);
-        try {
-            Entity d = new Entity(net.minestom.server.entity.EntityType.BLOCK_DISPLAY);
-            d.editEntityMeta(net.minestom.server.entity.metadata.display.BlockDisplayMeta.class, m -> {
-                m.setBlockState(kind == Kind.DIAMOND
-                        ? net.minestom.server.instance.block.Block.DIAMOND_BLOCK
-                        : net.minestom.server.instance.block.Block.EMERALD_BLOCK);
-                m.setScale(new net.minestom.server.coordinate.Vec(SIZE, SIZE, SIZE));
-                turn(m, 0);
-            });
-            d.setNoGravity(true);
-            d.setHasPhysics(false);
-            d.setInstance(instance, at.add(0, 0.9, 0));
-            display = d;
-        } catch (Throwable ignored) { }
+        holo = new net.h2020.api.npc.Hologram(instance, at.add(0, TEXT, 0), holoLines);
+        display = new Entity(net.minestom.server.entity.EntityType.BLOCK_DISPLAY);
+        display.editEntityMeta(net.minestom.server.entity.metadata.display.BlockDisplayMeta.class, m -> {
+            m.setBlockState(kind == Kind.DIAMOND ? net.minestom.server.instance.block.Block.DIAMOND_BLOCK
+                    : net.minestom.server.instance.block.Block.EMERALD_BLOCK);
+            m.setScale(new net.minestom.server.coordinate.Vec(SIZE, SIZE, SIZE));
+            // it hangs from its corner: the middle belongs over the pad
+            m.setTranslation(new net.minestom.server.coordinate.Vec(-SIZE / 2, 0, -SIZE / 2));
+            m.setPosRotInterpolationDuration(1);
+        });
+        display.setNoGravity(true);
+        display.setHasPhysics(false);
+        display.setInstance(instance, floating(0));
     }
 
-    private static final double SIZE = 0.6;
+    private static final double SIZE = 0.6, HEIGHT = 3.45, TEXT = 4.4;
 
-    /** A block display hangs from its corner, so a turn also has to move it to keep the middle over the pad. */
-    private static void turn(net.minestom.server.entity.metadata.display.BlockDisplayMeta m, double angle) {
-        m.setLeftRotation(new float[]{0f, (float) Math.sin(angle / 2.0), 0f, (float) Math.cos(angle / 2.0)});
-        double h = SIZE / 2, sin = Math.sin(angle), cos = Math.cos(angle);
-        m.setTranslation(new net.minestom.server.coordinate.Vec(-(h * cos + h * sin), 0, -(h * cos - h * sin)));
+    /**
+     * Where the block is after so many seconds: a quarter of a block up and down in four seconds, half a turn a
+     * second, one way round on the way down and the other way round on the way up. At both ends the two ways meet.
+     */
+    private Pos floating(double seconds) {
+        double wave = Math.PI * 2 * seconds / 4;
+        float turned = (float) (seconds * 180 % 360);
+        return at.add(0, HEIGHT + 0.25 * Math.sin(wave), 0).withView(Math.cos(wave) < 0 ? turned : -turned, 0f);
     }
 
-    /** Spin/bob the block over the pad, once per playing tick (Bukkit Generator.animate). */
-    public void animate(long tick) {
-        if (display == null || display.isRemoved()) return;
-        angle += 0.06 + 0.05 * Math.sin(tick / 30.0 + phase);
-        double bob = Math.sin(tick / 18.0 + phase) * 0.18;
-        try {
-            display.editEntityMeta(net.minestom.server.entity.metadata.display.BlockDisplayMeta.class,
-                    m -> turn(m, angle));
-            display.teleport(at.add(0, 0.9 + bob, 0));
-        } catch (Throwable ignored) { }
-    }
-
-    /** Show this generator's floating text to a player who just joined the game. */
-    public void show(Player p) {
-        if (holo != null && p != null) holo.show(p);
+    /** Once per playing tick; by the clock, so all blocks of a game move together. */
+    public void animate() {
+        if (display != null && !display.isRemoved()) display.teleport(floating(System.currentTimeMillis() % 4000 / 1000.0));
     }
 
     public List<String> holoLines() { return new ArrayList<String>(holoLines); }
@@ -137,7 +122,7 @@ public final class MidGenerator {
         if (line >= holoLines.size()) return;
         if (text.equals(holoLines.get(line))) return;
         holoLines.set(line, text);
-        if (holo != null) holo.setLine(line, text, java.util.Collections.<Player>emptyList());
+        if (holo != null) holo.setLine(line, text);
     }
 
     public void setTier(int t) {

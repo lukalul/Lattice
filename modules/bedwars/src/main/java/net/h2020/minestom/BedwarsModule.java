@@ -116,6 +116,12 @@ public final class BedwarsModule implements LatticeModule {
                 return "Joined " + map.family() + "/" + map.name()
                         + (team == null || team.isEmpty() ? "" : " as " + team) + ". " + where;
             }
+            @Override public boolean enter(Games g, Player player, LatticeGame game) {
+                if (!(game instanceof BedwarsGame bw) || bw.joinWithCode(player, bw.privateCode()) == null) return false;
+                bw.scoreboard().show(player);
+                bw.onSecond(bw.scoreboard()::update);
+                return true;
+            }
             @Override public Object createGame(Games g, MapInfo map, GameModes.Mode mode) {
                 InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
                 BedwarsGame game = new BedwarsGame(new Arena(map, instance, g.slimeRoot()));
@@ -422,10 +428,11 @@ public final class BedwarsModule implements LatticeModule {
                     return;
                 }
                 if (material == Material.RED_BED) {
-                    Lobby.send(p, Lobby.BEDWARS);
+                    event.setCancelled(true);
+                    LeaveDelay.click(p, Lobby.BEDWARS);
                     return;
                 }
-                if (material == Material.BOOK) {
+                if (material == Material.COMPARATOR) {
                     MenuStyle.open(p, "spectator-settings", SpectatorSettingsMenu.build(p));
                     event.setCancelled(true);
                     return;
@@ -440,7 +447,7 @@ public final class BedwarsModule implements LatticeModule {
             }
             if (material == Material.PAPER && g instanceof BedwarsGame) {
                 event.setCancelled(true);
-                String reply = net.h2020.api.core.PlayAgainFlow.requeue(p, ctx.catalog(), games);
+                String reply = net.h2020.api.core.PlayAgainFlow.paper(p, ctx.catalog(), games);
                 if (reply != null && !reply.isEmpty()) p.sendMessage(Component.text(reply));
                 return;
             }
@@ -529,7 +536,7 @@ public final class BedwarsModule implements LatticeModule {
             }
             if (!game.canBreak(p, pos, event.getBlock())) {
                 BlockResync.deny(event);
-                p.sendMessage(Component.text("\u00a7cYou can only break blocks placed by players!"));
+                p.sendMessage(Component.text("\u00a7cYou can only break blocks placed by a player!"));
                 return;
             }
             game.onBlockBroken(p, pos, event.getBlock());
@@ -580,7 +587,7 @@ public final class BedwarsModule implements LatticeModule {
             String gid = Profiles.playerData(p, "bedwars.rejoin");
             BedwarsGame rg = BedwarsGame.byId(gid);
             if (rg == null || !rg.canRejoin(p.getUuid())) {
-                p.sendMessage(Component.text("\u00a7cYou don't have an active game to rejoin!"));
+                p.sendMessage(Component.text("\u00a7cNo game to rejoin. The game you were in has ended, or you were not in one."));
                 return;
             }
             Lobby.enterGame(p);
@@ -588,7 +595,7 @@ public final class BedwarsModule implements LatticeModule {
                 rg.scoreboard().show(p);
                 rg.onSecond(rg.scoreboard()::update);
             } else {
-                p.sendMessage(Component.text("\u00a7cYou don't have an active game to rejoin!"));
+                p.sendMessage(Component.text("\u00a7cNo game to rejoin. The game you were in has ended, or you were not in one."));
             }
         });
         MinecraftServer.getCommandManager().register(rejoinCmd);
@@ -689,7 +696,8 @@ public final class BedwarsModule implements LatticeModule {
         Object g = games.gameAt(p.getInstance());
         if (!(g instanceof BedwarsGame bw)) { p.sendMessage(Component.text("\u00a7cYou can only use /shout in a Bed Wars game!")); return; }
         if (bw.state() != BedwarsGame.State.PLAYING) {
-            p.sendMessage(Component.text("\u00a7cYou can only use /shout during a game!"));
+            p.sendMessage(Component.text(bw.state() == BedwarsGame.State.ENDING ? "\u00a7cThe game has finished, no need to shout!"
+                    : "\u00a7cYou can only use /shout during a game!"));
             return;
         }
         if (bw.soloMode()) {
@@ -698,7 +706,7 @@ public final class BedwarsModule implements LatticeModule {
         }
         String team = bw.teamOf(p.getUuid());
         if (team == null || bw.isOut(p.getUuid())) {
-            p.sendMessage(Component.text("\u00a7cYou can't use /shout while spectating!"));
+            p.sendMessage(Component.text("\u00a7cYou can't use /shout as a spectator."));
             return;
         }
         if (msg == null || msg.isBlank()) {
@@ -777,7 +785,7 @@ public final class BedwarsModule implements LatticeModule {
                 Upgrades u = ue.upgrade();
                 int lvl = game.upgradeLevel(team, u);
                 if (lvl >= u.maxLevel()) {
-                    p.sendMessage(Component.text("\u00a7cYou already unlocked this upgrade!"));
+                    p.sendMessage(Component.text("\u00a7cYou have already maxed out this upgrade!"));
                     BedwarsSounds.play(p, BedwarsSounds.ENDERMAN_TELEPORT);
                     return;
                 }
@@ -852,7 +860,7 @@ public final class BedwarsModule implements LatticeModule {
         int cost = me.upgrade().cost(game.upgradeLevel(team, me.upgrade()) + 1, game.bigMode());
         p.closeInventory();
         if (game.nextUpgradeCost(team, me.upgrade(), game.bigMode()) < 0) {
-            p.sendMessage(Component.text("\u00a7cYou already unlocked this upgrade!"));
+            p.sendMessage(Component.text("\u00a7cYou have already maxed out this upgrade!"));
             BedwarsSounds.play(p, BedwarsSounds.ENDERMAN_TELEPORT);
             return;
         }
@@ -895,8 +903,8 @@ public final class BedwarsModule implements LatticeModule {
                 (int) Math.floor(cp.getPosition().z())) : cpos;
         String owner = cbw.chestOwnerAt(cpos.blockX(), cpos.blockY(), cpos.blockZ());
         if (!ender && owner != null && !owner.equals(cteam)) {
-            cp.sendMessage(Component.text("\u00a7cThat chest belongs to "
-                    + TeamColors.coloredName(owner) + " Team\u00a7c."));
+            cp.sendMessage(Component.text("\u00a7cYou cannot open this Chest as the "
+                    + TeamColors.coloredName(owner) + " Team\u00a7c has not been eliminated!"));
             cancel.run();
             return;
         }

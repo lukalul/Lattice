@@ -119,7 +119,7 @@ public final class Shop {
             boolean pick = item == ShopItem.PICKAXE;
             int curTier = game.toolTier(playerId, pick);
             ToolTiers.Tier[] ladder = pick ? ToolTiers.PICKAXES : ToolTiers.AXES;
-            if (curTier >= ladder.length) return "§cYou already have this!";
+            if (curTier >= ladder.length) return "§cYou've already purchased this item!";
             ToolTiers.Tier next = ladder[curTier];
             Material toolCurrency = material(next.currency());
             if (count(inventory, toolCurrency) < next.cost())
@@ -136,7 +136,7 @@ public final class Shop {
                 + Math.max(0, cost - count(inventory, currency)) + " more!";
         if (item == ShopItem.CHAINMAIL_ARMOR || item == ShopItem.IRON_ARMOR || item == ShopItem.DIAMOND_ARMOR) {
             int target = item == ShopItem.CHAINMAIL_ARMOR ? 1 : item == ShopItem.IRON_ARMOR ? 2 : 3;
-            if (game.armorTier(playerId) >= target) return "§cYou already have this!";
+            if (game.armorTier(playerId) >= target) return "§cYou've already purchased this item!";
             if (count(inventory, currency) < cost) return notEnough;
             remove(inventory, currency, cost);
             game.buyArmor(playerId);
@@ -148,7 +148,7 @@ public final class Shop {
             return null;
         }
         if (item == ShopItem.SHEARS) {
-            if (game.ownsShears(playerId)) return "§cYou already have this!";
+            if (game.ownsShears(playerId)) return "§cYou've already purchased this item!";
             if (count(inventory, currency) < cost) return notEnough;
             remove(inventory, currency, cost);
             game.buyShears(playerId);

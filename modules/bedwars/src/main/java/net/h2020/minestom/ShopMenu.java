@@ -407,7 +407,7 @@ public final class ShopMenu {
         net.minestom.server.entity.Player online =
                 net.minestom.server.MinecraftServer.getConnectionManager().getOnlinePlayerByUuid(playerId);
         if (Shop.owned(bw, playerId, item)) {
-            reply.accept("\u00a7cYou already have this!");
+            reply.accept("\u00a7cYou've already purchased this item!");
             if (online != null) BedwarsSounds.play(online, BedwarsSounds.ENDERMAN_TELEPORT);
             return page(playerId, page.category == null ? ShopCategory.QUICK_BUY : page.category);
         }

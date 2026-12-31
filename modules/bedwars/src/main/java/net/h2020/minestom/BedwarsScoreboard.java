@@ -116,7 +116,7 @@ public final class BedwarsScoreboard {
             out.add("\u00a7fMode: \u00a7a" + modeName);
             out.add("\u00a7fVersion: \u00a77v1.6");
             out.add("    ");
-            out.add("\u00a7ewww.hypixel.net");
+            out.add("\u00a7e" + LatticeConfig.get().networkName);
             return out;
         }
         out.add("\u00a77" + game.date() + "  \u00a78" + game.id());
@@ -146,7 +146,7 @@ public final class BedwarsScoreboard {
             out.add("\u00a7fBeds Broken: \u00a7a" + (st == null ? 0 : st[BedwarsGame.BEDS_BROKEN]));
             out.add("    ");
         }
-        out.add("\u00a7ewww.hypixel.net");
+        out.add("\u00a7e" + LatticeConfig.get().networkName);
         return out;
     }
 

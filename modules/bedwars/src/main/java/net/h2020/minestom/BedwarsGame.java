@@ -371,14 +371,10 @@ public final class BedwarsGame implements LatticeGame {
         }
     }
 
-    /** Show the chest labels and generator displays to a player (called on join). */
-    public void showHologramsTo(Player p) {
-        if (p == null) return;
-        for (net.h2020.api.npc.Hologram h : chestHolograms) h.show(p);
-        for (MidGenerator g : midGenerators) g.show(p);
-    }
-
     public int chestLabelCount() { return chestHolograms.size(); }
+    public List<net.h2020.api.npc.Hologram> npcHolograms() {
+        return new ArrayList<net.h2020.api.npc.Hologram>(npcHolograms);
+    }
     public List<net.h2020.api.npc.Hologram> chestHolograms() {
         return new ArrayList<net.h2020.api.npc.Hologram>(chestHolograms);
     }
@@ -472,10 +468,8 @@ public final class BedwarsGame implements LatticeGame {
         applyTeamEffects(p);
         showToEveryone(p);
         refreshNpcs();
-        showHologramsTo(p);
-        for (MidGenerator g : midGenerators) g.show(p);
         Profiles.setPlayerData(p.getUuid(), "bedwars.rejoin", null);
-        p.sendMessage(net.kyori.adventure.text.Component.text("\u00a7aRejoined your Bed Wars game!"));
+        p.sendMessage(net.kyori.adventure.text.Component.text("\u00a7aFound an in-progress Bed Wars game! Teleporting you to " + GameStart.server(this) + "..."));
         return true;
     }
 
@@ -804,9 +798,9 @@ public final class BedwarsGame implements LatticeGame {
         inv.setItemStack(7, net.minestom.server.item.ItemStack.of(net.minestom.server.item.Material.PAPER)
                 .withCustomName(net.kyori.adventure.text.Component.text("\u00a7b\u00a7lPlay Again \u00a77(Right Click)"))
                 .withLore(net.kyori.adventure.text.Component.text("\u00a77Right-click to play another game!")));
-        inv.setItemStack(6, net.minestom.server.item.ItemStack.of(net.minestom.server.item.Material.BOOK)
+        inv.setItemStack(4, net.minestom.server.item.ItemStack.of(net.minestom.server.item.Material.COMPARATOR)
                 .withCustomName(net.kyori.adventure.text.Component.text(
-                        "\u00a7e\u00a7lSpectator Settings \u00a77(Right Click)"))
+                        "\u00a7b\u00a7lSpectator Settings \u00a77(Right Click)"))
                 .withLore(net.kyori.adventure.text.Component.text("\u00a77Right-click to change your settings!")));
         inv.setItemStack(8, net.minestom.server.item.ItemStack.of(net.minestom.server.item.Material.RED_BED)
                 .withCustomName(net.kyori.adventure.text.Component.text("\u00a7c\u00a7lReturn to Lobby \u00a77(Right Click)"))
@@ -1003,8 +997,6 @@ public final class BedwarsGame implements LatticeGame {
         Entity npc = new Entity(type);
         npc.setNoGravity(true);
         npc.setHasPhysics(false);
-        npc.setCustomName(net.kyori.adventure.text.Component.text(label));
-        npc.setCustomNameVisible(true);
         Pos at = new Pos(p[0], p[1], p[2], (float) p[3], 0f);
         npc.setInstance(arena.instance(), at);
         npcs.put(npc, new NpcInfo(kind, team));
@@ -1015,7 +1007,6 @@ public final class BedwarsGame implements LatticeGame {
                 at.add(0, 2.25, 0), List.of("\u00a7e\u00a7lRIGHT CLICK"));
         npcHolograms.add(top);
         npcHolograms.add(click);
-        for (Player viewer : gamePlayers()) { top.show(viewer); click.show(viewer); }
     }
 
     /** Per-viewer head angles for an NPC at base looking at a player's eye point; base facing beyond 10 blocks. */
@@ -1069,8 +1060,16 @@ public final class BedwarsGame implements LatticeGame {
         return null;
     }
 
-    /** Re-spawn the shopkeepers so the selected shopkeeper skins are picked up. */
-    public void refreshNpcs() { removeNpcs(); spawnNpcs(); }
+    /** Spawn the shopkeepers, or spawn them anew when a team's selected shopkeeper skin is another one now. */
+    public void refreshNpcs() {
+        boolean same = !npcs.isEmpty();
+        for (Map.Entry<Entity, NpcInfo> e : npcs.entrySet())
+            if (e.getKey().isRemoved() || e.getValue().kind() == NpcKind.ITEM_SHOP
+                    && e.getKey().getEntityType() != Cosmetics.shopkeeperType(teams.get(e.getValue().team()))) same = false;
+        if (same) return;
+        removeNpcs();
+        spawnNpcs();
+    }
 
     public int npcCount() { return npcs.size(); }
 
@@ -1700,12 +1699,12 @@ public final class BedwarsGame implements LatticeGame {
             Titles.show(m, "\u00a7c\u00a7lTRAP TRIGGERED!", "\u00a7fYour " + trap.displayName
                     + " has been triggered!", 0, 50, 10);
             if (trap == Traps.ALARM)
-                m.sendMessage(net.kyori.adventure.text.Component.text("\u00a7c\u00a7lAlarm! "
-                        + feedName(intruder.getUuid()) + "\u00a77 from "
-                        + TeamColors.coloredName(intruderTeam) + " Team \u00a77has entered your base!"));
+                m.sendMessage(net.kyori.adventure.text.Component.text("\u00a7cAlarm trap set off by "
+                        + feedName(intruder.getUuid()) + " \u00a7cfrom "
+                        + TeamColors.coloredName(intruderTeam) + " \u00a7cteam!"));
             else
-                m.sendMessage(net.kyori.adventure.text.Component.text("\u00a7c\u00a7lYour "
-                        + trap.displayName + " \u00a77has been triggered!"));
+                m.sendMessage(net.kyori.adventure.text.Component.text("\u00a7c\u00a7l"
+                        + trap.displayName + " was set off!"));
             BedwarsSounds.play(m, BedwarsSounds.ENDERMAN_TELEPORT);
         }
         BedwarsSounds.play(intruder, BedwarsSounds.sound("minecraft:entity.enderman.teleport", 0.6f, 0.5f));
@@ -1854,7 +1853,6 @@ public final class BedwarsGame implements LatticeGame {
         broadcast(rankColor(player) + player.getUsername() + "\u00a7e has joined (\u00a7b"
                 + totalPlayers() + "\u00a7e/\u00a7b" + maxPlayers() + "\u00a7e)!");
         refreshNpcs();
-        showHologramsTo(player);
         showToEveryone(player);
         for (Player o : arena.instance().getPlayers()) {
             if (o != player && hiddenFromAll.contains(o.getUuid())) applyVisibility(o);
@@ -2003,6 +2001,7 @@ public final class BedwarsGame implements LatticeGame {
         return privateCap > 0 ? Math.min(base, privateCap) : base;
     }
 
+    @Override public boolean holds(UUID player) { return waiting.contains(player) || teamOf(player) != null; }
     @Override public String privateCode() { return privateCode; }
     @Override public int playerCap() { return maxPlayers(); }
     @Override public void makePrivate(String code, int cap) {
@@ -2065,6 +2064,19 @@ public final class BedwarsGame implements LatticeGame {
      * Bukkit assignTeams(): shuffle the waiting players at start and spread them over only as many teams as the
      * player count needs, respecting the mode's team size; a duel is RED against AQUA in join order.
      */
+    /** Those of {@code players} who are in a party with another of them, the biggest party first. */
+    private static List<List<UUID>> parties(List<UUID> players) {
+        Map<Party, List<UUID>> of = new LinkedHashMap<Party, List<UUID>>();
+        for (UUID id : players) {
+            Party p = Party.of(id);
+            if (p != null) of.computeIfAbsent(p, k -> new ArrayList<UUID>()).add(id);
+        }
+        List<List<UUID>> out = new ArrayList<List<UUID>>(of.values());
+        out.removeIf(l -> l.size() < 2);
+        out.sort((a, b) -> b.size() - a.size());
+        return out;
+    }
+
     private void assignWaitingTeams() {
         if (waiting.isEmpty() || teams.isEmpty()) return;
         List<UUID> came = new ArrayList<UUID>(waiting), list = new ArrayList<UUID>(waiting);
@@ -2093,10 +2105,22 @@ public final class BedwarsGame implements LatticeGame {
             java.util.Collections.shuffle(names);
             // nobody else there: two sides
             int seats = list.isEmpty() ? Math.min(teamSize, (real.size() + 1) / 2) : teamSize;
-            for (int n = 0; n < real.size(); n++) {
-                String at = names.get(Math.min(used - 1, n / seats));
-                teams.get(at).add(real.get(n));
+            for (List<UUID> party : parties(real)) {
+                // the biggest parties first, each whole on a team where it fits
+                String at = null;
+                for (String cand : names) if (teams.get(cand).size() + party.size() <= teamSize) { at = cand; break; }
+                if (at == null) continue;
+                teams.get(at).addAll(party);
+                real.removeAll(party);
+                used = Math.max(used, names.indexOf(at) + 1);
             }
+            int at = 0;
+            for (UUID id : real) {
+                while (at < used - 1 && teams.get(names.get(at)).size() >= seats) at++;
+                teams.get(names.get(at)).add(id);
+            }
+            // one party and nobody to play against: the others make the second side
+            if (used < 2 && !list.isEmpty()) used = 2;
         }
         for (UUID id : list) {
             // the emptiest of the teams that play, and when all of those are full the emptiest of all
@@ -2226,32 +2250,7 @@ public final class BedwarsGame implements LatticeGame {
         }
     }
 
-    private static String center(String msg) {
-        int px = 0;
-        boolean code = false, bold = false;
-        for (char c : msg.toCharArray()) {
-            if (c == '\u00a7') { code = true; continue; }
-            if (code) {
-                code = false;
-                char l = Character.toLowerCase(c);
-                if (l == 'l') bold = true;
-                else if (l == 'r' || (l >= '0' && l <= '9') || (l >= 'a' && l <= 'f')) bold = false;
-                continue;
-            }
-            int w;
-            switch (c) {
-                case 'i': case '!': case ',': case '.': case ':': case ';': case '|': case '\'': w = 1; break;
-                case 'l': case '`': w = 2; break;
-                case 'I': case 't': case '[': case ']': case ' ': case '"': w = 3; break;
-                case 'f': case 'k': case '(': case ')': case '{': case '}': case '<': case '>': case '*': w = 4; break;
-                case '@': case '~': w = 6; break;
-                default: w = c > 127 ? 7 : 5;
-            }
-            px += w + (bold ? 2 : 1);
-        }
-        int spaces = Math.max(0, (154 - px / 2) / 4);
-        return " ".repeat(spaces) + msg;
-    }
+    private static String center(String msg) { return HypixelFormat.center(msg); }
 
     public void start() {
         if (task != null) return;
@@ -2290,7 +2289,7 @@ public final class BedwarsGame implements LatticeGame {
                 checkVoid();
                 tickInvisibilityArmor();
             }
-            if (!isDream("one_block")) for (MidGenerator g : midGenerators) g.animate(ticks);
+            if (!isDream("one_block")) for (MidGenerator g : midGenerators) g.animate();
             tickRespawns();
             dragons.tick();
             if (ticks % 10 == 0) {
@@ -2374,6 +2373,8 @@ public final class BedwarsGame implements LatticeGame {
 
     // ---------------------------------------------------------------- event timeline
 
+    private boolean bedsWarned;
+
     /** Seconds since play started (0 until forceStart). */
     public long elapsedSeconds() {
         return playStartTick < 0 ? 0 : Math.max(0, (ticks - playStartTick) / 20);
@@ -2392,6 +2393,10 @@ public final class BedwarsGame implements LatticeGame {
     public boolean championIs(String team) { return champion != null && champion.equals(team); }
 
     private void timeline() {
+        if (!bedsWarned && nextEvent == 4 && eventTime(4) - elapsedSeconds() <= 300 && !bedsAlive.isEmpty()) {
+            bedsWarned = true;
+            broadcast("\u00a7cAll beds will be destroyed in 5 minutes!");
+        }
         while (nextEvent < EVENT_TIMES.length && elapsedSeconds() >= eventTime(nextEvent)) {
             int ev = nextEvent++;
             switch (ev) {
@@ -2434,11 +2439,9 @@ public final class BedwarsGame implements LatticeGame {
 
     private void suddenDeath() {
         broadcast("");
-        broadcast("\u00a7c\u00a7lSUDDEN DEATH \u00a77- \u00a7fThe Ender Dragons have been unleashed!");
         for (String team : aliveTeams()) {
             int n = upgradeLevel(team, Upgrades.DRAGON_BUFF) > 0 ? 2 : 1;
-            broadcast(center(TeamColors.coloredName(team) + "\u00a77 - \u00a76+" + n
-                    + (n == 1 ? " Dragon" : " Dragons")));
+            broadcast("\u00a7cSUDDEN DEATH: \u00a76+\u00a7b" + n + " " + TeamColors.coloredName(team) + " Dragon" + (n == 1 ? "" : "s") + "!");
         }
         broadcast("");
         dragons.spawnAll();
