@@ -40,7 +40,6 @@ public final class DuelsGame implements LatticeGame {
     private final Map<UUID, Long> lastHitAt = new LinkedHashMap<UUID, Long>();
     private final Map<UUID, UUID> lastAttacker = new LinkedHashMap<UUID, UUID>();
 
-    private Runnable secondHook;
     private State state = State.WAITING;
     private UUID winner;
     private int countdown;
@@ -133,6 +132,11 @@ public final class DuelsGame implements LatticeGame {
     @Override public String gameModeId() { return mode.id(); }
     @Override public int gamePlayerCount() { return (slots[0] != null ? 1 : 0) + (slots[1] != null ? 1 : 0); }
     @Override public int maxPlayers() { return 2; }
+    @Override public boolean holds(UUID player) { return slotOf(player) >= 0; }
+    /** A duel of one party: the queue does not lead into it. */
+    private String privateCode;
+    @Override public String privateCode() { return privateCode; }
+    @Override public void makePrivate(String code, int cap) { privateCode = code; }
     @Override public int startsIn() { return state == State.COUNTDOWN ? countdown : -1; }
     @Override public net.minestom.server.instance.Instance instance() { return arena.instance(); }
     @Override public Pos spectatorSpawn() { return spawnA; }
@@ -154,7 +158,13 @@ public final class DuelsGame implements LatticeGame {
         for (Player p : new ArrayList<Player>(arena.instance().getPlayers())) Lobby.send(p);
     }
     public State state() { return state; }
-    public void onSecond(Runnable r) { this.secondHook = r; }
+    private DuelsScoreboard board;
+
+    /** Both fighters look at the same sidebar. */
+    void showBoard(Player p) {
+        if (board == null) board = new DuelsScoreboard(this);
+        board.show(p);
+    }
     public int ticks() { return ticks; }
     public int countdown() { return countdown; }
     public Pos spawnA() { return spawnA; }
@@ -265,6 +275,8 @@ public final class DuelsGame implements LatticeGame {
     /** A player left: the opponent takes the duel, and the slot is freed. */
     public void leave(UUID player) {
         if (state == State.PLAYING) playerDied(player, opponentOf(player));
+        Player gone = online(player);
+        if (board != null && gone != null) board.hide(gone);
         for (int i = 0; i < 2; i++) if (player != null && player.equals(slots[i])) slots[i] = null;
         if (state == State.COUNTDOWN && gamePlayerCount() < 2) setState(State.WAITING); // it starts anew with the next one
     }
@@ -367,7 +379,7 @@ public final class DuelsGame implements LatticeGame {
 
     public void tick() {
         ticks++;
-        if (secondHook != null && ticks % 20 == 0) secondHook.run();
+        if (board != null && ticks % 20 == 0) board.update();
         if (state == State.COUNTDOWN) {
             countdown--;
             if (countdown > 0 && countdown % 20 == 0) {
@@ -409,26 +421,31 @@ public final class DuelsGame implements LatticeGame {
     /** Summary block lines: winner + hits, matching the Bukkit DuelsGame.endMatch screen. */
     public List<String> summaryLines() {
         List<String> block = new ArrayList<String>();
-        block.add("\u00a77\u00a7m------------------------------------------------");
-        block.add("\u00a7f\u00a7lDuels \u00a77- " + mode.display());
+        block.add(HypixelFormat.BAR);
+        block.add(HypixelFormat.center("\u00a7f\u00a7l" + mode.display() + " Duel \u00a7f\u00a7l- \u00a7e\u00a7l" + clock(playingTicks / 20)));
         block.add("");
-        if (winner == null) {
-            block.add("\u00a7eWinner \u00a77- \u00a77Nobody");
-        } else {
-            Player w = online(winner);
-            block.add("\u00a7eWinner \u00a77- \u00a7f" + (w == null ? "?" : w.getUsername()));
+        StringBuilder both = new StringBuilder();
+        for (int i = 0; i < 2; i++) {
+            if (slots[i] == null) continue;
+            boolean won = slots[i].equals(winner);
+            if (both.length() > 0) both.append("    ");
+            both.append(Social.name(slots[i])).append(won ? " \u00a7e\u00a7lWINNER!" : "");
         }
+        block.add(HypixelFormat.center(both.toString()));
+        if (winner == null) block.add(HypixelFormat.center("\u00a7eWinner \u00a77- \u00a77Nobody"));
         if (mode.win() == DuelsModes.Win.HITS) {
+            block.add("");
             for (int i = 0; i < 2; i++) {
                 if (slots[i] == null) continue;
-                Player q = online(slots[i]);
-                block.add("\u00a77" + (q == null ? slots[i].toString().substring(0, 6) : q.getUsername())
-                        + ": \u00a7f" + hits(slots[i]) + " hits");
+                block.add(HypixelFormat.center(Social.name(slots[i]) + "\u00a77 - \u00a7f" + hits(slots[i]) + " hits"));
             }
         }
-        block.add("\u00a77\u00a7m------------------------------------------------");
+        block.add("");
+        block.add(HypixelFormat.BAR);
         return block;
     }
+
+    private static String clock(int seconds) { return String.format("%02d:%02d", seconds / 60, seconds % 60); }
 
     private void endMatch(UUID matchWinner, UUID loser) {
         if (state == State.ENDING) return;

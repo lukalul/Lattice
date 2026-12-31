@@ -27,14 +27,23 @@ public final class DuelsScoreboard {
     /** The sidebar's lines for a game, in order, top to bottom. */
     public static List<String> lines(DuelsGame game) {
         List<String> out = new ArrayList<String>();
-        out.add("Map: " + game.arena().map().name());
-        out.add("Mode: " + game.mode().display());
-        out.add("State: " + game.state());
+        out.add("\u00a77" + LatticeConfig.get().dateText() + "  \u00a78" + game.gameId());
+        out.add("");
+        out.add("Map: \u00a7a" + game.arena().map().name());
+        out.add("Mode: \u00a7a" + game.mode().display());
+        out.add("State: \u00a7a" + switch (game.state()) {
+            case WAITING -> "Waiting...";
+            case COUNTDOWN -> "Starting";
+            case PLAYING -> "Fighting";
+            case ENDING -> "Over";
+        });
         if (game.mode().win() == DuelsModes.Win.HITS) {
             java.util.UUID a = game.slot(0), b = game.slot(1);
             out.add("Hits: " + (a == null ? 0 : game.hits(a)) + " - " + (b == null ? 0 : game.hits(b)));
         }
         if (game.borderCloses()) out.add("Border: " + Math.round(game.borderRadius() * 10) / 10.0);
+        out.add(" ");
+        out.add("\u00a7e" + LatticeConfig.get().networkName);
         return out;
     }
 

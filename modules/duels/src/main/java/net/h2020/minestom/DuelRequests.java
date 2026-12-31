@@ -29,16 +29,22 @@ final class DuelRequests {
         mine.values().removeIf(r -> !r.open());
         Request before = mine.get(from.getUuid());
         if (before != null && before.mode() == mode) {
-            from.sendMessage(Component.text("\u00a7cYou have already challenged " + to.getUsername() + "."));
+            from.sendMessage(Component.text("\u00a7cYou have already invited " + Social.name(to.getUuid()) + "\u00a7c to a Duel! Wait for them to accept."));
             return;
         }
-        mine.put(from.getUuid(), new Request(mode, System.nanoTime() + TimeUnit.SECONDS.toNanos(SECONDS)));
-        from.sendMessage(Component.text("\u00a7eYou challenged \u00a7f" + to.getUsername() + "\u00a7e to a \u00a7b" + mode.display()
-                + "\u00a7e duel. They have " + SECONDS + " seconds to accept."));
-        to.sendMessage(Component.text("\u00a7f" + from.getUsername() + "\u00a7e challenged you to a \u00a7b" + mode.display() + "\u00a7e duel! ")
-                .append(button("\u00a7a\u00a7l[ACCEPT]", "/duel accept " + from.getUsername()))
-                .append(Component.text(" "))
-                .append(button("\u00a7c\u00a7l[DENY]", "/duel deny " + from.getUsername())));
+        Request made = new Request(mode, System.nanoTime() + TimeUnit.SECONDS.toNanos(SECONDS));
+        mine.put(from.getUuid(), made);
+        net.minestom.server.MinecraftServer.getSchedulerManager().buildTask(() -> {
+            if (!mine.remove(from.getUuid(), made)) return;
+            if (from.isOnline()) from.sendMessage(Component.text("\u00a7eThe Duel request to " + Social.name(to.getUuid()) + "\u00a7e has expired."));
+            if (to.isOnline()) to.sendMessage(Component.text("\u00a7eThe Duel request from " + Social.name(from.getUuid()) + "\u00a7e has expired."));
+        }).delay(net.minestom.server.timer.TaskSchedule.seconds(SECONDS)).schedule();
+        from.sendMessage(Component.text("\u00a7eYou invited " + Social.name(to.getUuid()) + " \u00a7eto " + mode.display()
+                + "! They have " + SECONDS + " seconds to accept."));
+        String accept = "/duel accept " + from.getUsername();
+        to.sendMessage(Component.text(Social.name(from.getUuid()) + " \u00a7bhas invited you to " + mode.display() + "!\n")
+                .append(Component.text("\u00a76\u00a7lCLICK HERE \u00a7eto accept! You have " + SECONDS + " seconds to accept."))
+                .clickEvent(ClickEvent.runCommand(accept)).hoverEvent(HoverEvent.showText(Component.text("Click to run\n" + accept))));
         Sounds.play(to, Sounds.NOTE_PLING);
     }
 
@@ -51,9 +57,5 @@ final class DuelRequests {
     static void close(UUID from, UUID to) {
         Map<UUID, Request> all = OPEN.get(to);
         if (all != null) all.remove(from);
-    }
-
-    private static Component button(String text, String command) {
-        return Component.text(text).clickEvent(ClickEvent.runCommand(command)).hoverEvent(HoverEvent.showText(Component.text(command)));
     }
 }
