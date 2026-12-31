@@ -170,7 +170,7 @@ public final class MapEditService {
         if (dir == null || !Files.isRegularFile(dir.resolve(MapEditor.MAP_YML))) return "No map " + mapName;
         if (sessions.containsKey(p.getUuid())) close(sessions.get(p.getUuid()), true);
 
-        InstanceContainer w = MinecraftServer.getInstanceManager().createInstanceContainer();
+        InstanceContainer w = Worlds.create();
         try {
             new Arena(t, w, slimeRoot);
         } catch (Throwable e) {

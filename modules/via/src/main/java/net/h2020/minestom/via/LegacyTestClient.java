@@ -142,6 +142,7 @@ public final class LegacyTestClient implements AutoCloseable {
     /** Item ids of the open window (or, with id 0, of the own inventory), -1 for an empty slot. */
     public final Map<Integer, Integer> window = new ConcurrentHashMap<>(), own = new ConcurrentHashMap<>();
     public volatile int windowId, gameMode = -1, food = -1, teleports, respawns, abilities;
+    public volatile int level = -1;
     public volatile float health = -1;
     /** Block changes as sent, by packed 1.8 position: the last id and data of each. */
     public final Map<Long, Integer> blocks = new ConcurrentHashMap<>();
@@ -194,11 +195,63 @@ public final class LegacyTestClient implements AutoCloseable {
         Thread.ofVirtual().name("legacy-test-client").start(this::readLoop);
     }
 
+    /** Ping in ms, all of it on the way to the client. */
+    public volatile int lag;
+    private record Late(long due, ViaClientProbe.Packet packet) { }
+    private final java.util.concurrent.LinkedBlockingQueue<Late> late = new java.util.concurrent.LinkedBlockingQueue<>();
+
+    private void lateLoop() {
+        try {
+            while (!closed) {
+                Late next = late.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (next == null) continue;
+                long wait = next.due - System.currentTimeMillis();
+                if (wait > 0) Thread.sleep(wait);
+                handle(next.packet);
+            }
+        } catch (Throwable t) {
+            if (!closed) closedBy = t.toString();
+        }
+    }
+
+    /** What touches the client's own player and world, with the time in ms; recorded while not null. */
+    public volatile java.util.List<String> trail;
+    /** Places the client was put at while a chunk within 32 blocks was missing: it does not move until all are there. */
+    public volatile int blind;
+    /** Worlds it was told to forget, by going through another dimension. */
+    public volatile int worlds;
+
+    private void trail(String what) {
+        java.util.List<String> to = trail;
+        if (to != null) to.add(System.currentTimeMillis() % 100000 + " " + what);
+    }
+
+    /** Sends what a client that stands still sends: one packet a tick, every twentieth with its place. */
+    public void stand(long ms) throws IOException, InterruptedException {
+        for (long n = 0; n < ms / 50; n++) {
+            boolean place = n % 20 == 0;
+            write(place ? 0x04 : 0x03, b -> {
+                if (place) for (double d : new double[]{x, y, z}) ViaClientProbe.writeDouble(b, d);
+                b.write(1);
+            });
+            Thread.sleep(50);
+        }
+    }
+
+    /** How many chunks within 32 blocks of a place the client lacks. */
+    public int missing(double x, double z) {
+        int n = 0, bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        for (int i = bx - 32 >> 4; i <= bx + 32 >> 4; i++) for (int j = bz - 32 >> 4; j <= bz + 32 >> 4; j++) if (!chunks.contains(key(i, j))) n++;
+        return n;
+    }
+
     private void readLoop() {
+        Thread.ofVirtual().name("legacy-test-client-late").start(this::lateLoop);
         try {
             while (!closed) {
                 try {
-                    handle(ViaClientProbe.readPacket(in, compressed));
+                    ViaClientProbe.Packet p = ViaClientProbe.readPacket(in, compressed);
+                    late.add(new Late(System.currentTimeMillis() + lag, p));
                 } catch (SocketTimeoutException ignored) { }
             }
         } catch (Throwable t) {
@@ -216,6 +269,7 @@ public final class LegacyTestClient implements AutoCloseable {
             dump.write(p.data, p.offset, p.data.length - p.offset);
         }
         ViaClientProbe.Cursor c = new ViaClientProbe.Cursor(p.data, p.offset);
+        if (trail != null) trailOf(p);
         switch (p.id) {
             case 0x00 -> ViaClientProbe.sendKeepAlive(out, c.readVarInt(), compressed, threshold);
             case 0x01 -> {
@@ -232,7 +286,7 @@ public final class LegacyTestClient implements AutoCloseable {
             case 0x06 -> { health = c.readFloat(); food = c.readVarInt(); }
             case 0x07 -> {
                 int to = c.readInt();
-                if (to != dimension) { things.clear(); chunks.clear(); players.clear(); }
+                if (to != dimension) { things.clear(); chunks.clear(); players.clear(); worlds++; }
                 dimension = to;
                 c.readByte(); gameMode = c.readUnsignedByte() & 7; respawns++; effects.clear();
             }
@@ -243,6 +297,7 @@ public final class LegacyTestClient implements AutoCloseable {
                 c.readUnsignedShort();
                 if (whole) chunk(at, c.readVarInt() > 0);
             }
+            case 0x1F -> { c.readFloat(); level = c.readVarInt(); }
             case 0x2B -> { if (c.readUnsignedByte() == 3) gameMode = (int) c.readFloat(); }
             case 0x2D -> { windowId = c.readUnsignedByte(); c.readString(); windowTitle = c.readString(); window.clear(); }
             case 0x2E -> { windowId = 0; windowTitle = ""; }
@@ -285,6 +340,7 @@ public final class LegacyTestClient implements AutoCloseable {
             case 0x08 -> {
                 x = c.readDouble(); y = c.readDouble(); z = c.readDouble();
                 teleports++;
+                if (missing(x, z) > 0) blind++;
                 float yaw = c.readFloat(), pitch = c.readFloat();
                 ByteArrayOutputStream pos = new ByteArrayOutputStream();
                 ViaClientProbe.writeVarInt(pos, 0x06);
@@ -438,6 +494,30 @@ public final class LegacyTestClient implements AutoCloseable {
             case 0x38 -> tabList(c);
             case 0x3E -> team(c);
             case 0x40 -> closedBy = "kicked: " + c.readString();
+            default -> { }
+        }
+    }
+
+    private void trailOf(ViaClientProbe.Packet p) throws IOException {
+        ViaClientProbe.Cursor c = new ViaClientProbe.Cursor(p.data, p.offset);
+        switch (p.id) {
+            case 0x07 -> trail("respawn dimension " + c.readInt());
+            case 0x08 -> {
+                double px = c.readDouble(), py = c.readDouble(), pz = c.readDouble();
+                trail("place " + px + " " + py + " " + pz + " chunks missing " + missing(px, pz));
+            }
+            case 0x12 -> { if (c.readVarInt() == self) trail("velocity"); }
+            case 0x15, 0x16, 0x17, 0x18, 0x19 -> { if (c.readVarInt() == self) trail("own entity moved, " + Integer.toHexString(p.id)
+                    + (p.id == 0x18 ? " to " + c.readInt() / 32.0 + " " + c.readInt() / 32.0 + " " + c.readInt() / 32.0 : "")); }
+            case 0x1C -> { if (c.readVarInt() == self) trail("own look " + java.util.HexFormat.of().formatHex(p.data, p.offset, p.data.length)); }
+            case 0x20 -> { if (c.readVarInt() == self) trail("attributes " + java.util.HexFormat.of().formatHex(p.data, p.offset, p.data.length)); }
+            case 0x21 -> {
+                int cx = c.readInt(), cz = c.readInt();
+                c.readBoolean();
+                trail((c.readUnsignedShort() == 0 ? "unload " : "chunk ") + cx + " " + cz);
+            }
+            case 0x2B -> trail("state " + c.readUnsignedByte() + " " + c.readFloat());
+            case 0x39 -> trail("abilities " + c.readUnsignedByte() + " " + c.readFloat() + " " + c.readFloat());
             default -> { }
         }
     }

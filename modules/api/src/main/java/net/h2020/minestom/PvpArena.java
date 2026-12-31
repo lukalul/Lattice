@@ -42,7 +42,7 @@ public final class PvpArena {
 
     public static synchronized InstanceContainer world() {
         if (instance != null) return instance;
-        InstanceContainer w = MinecraftServer.getInstanceManager().createInstanceContainer();
+        InstanceContainer w = Worlds.create();
         build(w);
         instance = w;
         if (!scheduled) {

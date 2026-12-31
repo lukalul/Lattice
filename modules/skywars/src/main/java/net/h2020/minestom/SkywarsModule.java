@@ -62,7 +62,7 @@ public final class SkywarsModule implements LatticeModule {
 
         GameStart.register("SKYWARS", new GameStart.Launcher() {
             @Override public String start(Games g, Player player, MapInfo map, boolean insane) {
-                InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+                InstanceContainer instance = Worlds.create();
                 SkywarsGame game = new SkywarsGame(new Arena(map, instance, g.slimeRoot()), insane);
                 g.add(instance, game);
                 game.start();
@@ -74,7 +74,7 @@ public final class SkywarsModule implements LatticeModule {
             }
             @Override public String startWithMode(Games g, Player player, MapInfo map, boolean insane,
                                                   GameModes.Mode mode) {
-                InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+                InstanceContainer instance = Worlds.create();
                 SkywarsGame game = new SkywarsGame(new Arena(map, instance, g.slimeRoot()),
                         insane || (mode != null && mode.id().contains("insane")), mode == null ? null : mode.id());
                 g.add(instance, game);
@@ -112,7 +112,7 @@ public final class SkywarsModule implements LatticeModule {
                 return true;
             }
             @Override public Object createGame(Games g, MapInfo map, GameModes.Mode mode) {
-                InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+                InstanceContainer instance = Worlds.create();
                 SkywarsGame game = new SkywarsGame(new Arena(map, instance, g.slimeRoot()),
                         mode != null && mode.id().contains("insane"), mode == null ? null : mode.id());
                 if (mode != null) game.setModeId(mode.id());

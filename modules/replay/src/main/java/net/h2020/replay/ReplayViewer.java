@@ -731,7 +731,7 @@ public final class ReplayViewer {
         }
         if (map == null) return null;
         try {
-            InstanceContainer inst = MinecraftServer.getInstanceManager().createInstanceContainer();
+            InstanceContainer inst = net.h2020.minestom.Worlds.create();
             new Arena(map, inst, SLIME_ROOT);
             return inst;
         } catch (Throwable t) {

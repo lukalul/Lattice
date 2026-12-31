@@ -202,7 +202,7 @@ public final class Arena {
         gameSkill = BANDS[gamesPlayed % BANDS.length];
         MapInfo map = templates.get(gamesPlayed % templates.size());
         try {
-            InstanceContainer inst = MinecraftServer.getInstanceManager().createInstanceContainer();
+            InstanceContainer inst = net.h2020.minestom.Worlds.create();
             BedwarsGame g = new BedwarsGame(new net.h2020.minestom.Arena(map, inst, CTX.slimeRoot()));
             CTX.games().add(inst, g);
             g.start();

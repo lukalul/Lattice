@@ -454,7 +454,7 @@ public final class Lobby {
         if (at == null) at = fallback;
         if (at == null) return null;
         try {
-            InstanceContainer inst = MinecraftServer.getInstanceManager().createInstanceContainer();
+            InstanceContainer inst = Worlds.create();
             java.util.List<SlimeReader.Section> sections = SlimeReader.read(file);
             int cx = Math.floorDiv((int) Math.floor(at.x()), 16);
             int cz = Math.floorDiv((int) Math.floor(at.z()), 16);

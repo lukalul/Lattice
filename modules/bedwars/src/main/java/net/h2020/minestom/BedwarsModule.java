@@ -97,7 +97,7 @@ public final class BedwarsModule implements LatticeModule {
                     break;
                 }
                 if (game == null) {
-                    InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+                    InstanceContainer instance = Worlds.create();
                     game = new BedwarsGame(new Arena(map, instance, g.slimeRoot()));
                     if (mode != null) game.setModeId(mode.id());
                     g.add(instance, game);
@@ -123,7 +123,7 @@ public final class BedwarsModule implements LatticeModule {
                 return true;
             }
             @Override public Object createGame(Games g, MapInfo map, GameModes.Mode mode) {
-                InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+                InstanceContainer instance = Worlds.create();
                 BedwarsGame game = new BedwarsGame(new Arena(map, instance, g.slimeRoot()));
                 if (mode != null) game.setModeId(mode.id());
                 g.add(instance, game);

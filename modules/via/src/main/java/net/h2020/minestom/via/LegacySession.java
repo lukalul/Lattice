@@ -29,6 +29,7 @@ import net.minestom.server.network.packet.server.login.LoginPluginRequestPacket;
 import net.minestom.server.network.packet.server.login.LoginSuccessPacket;
 import net.minestom.server.network.packet.server.login.SetCompressionPacket;
 import net.minestom.server.network.packet.server.play.JoinGamePacket;
+import net.minestom.server.network.packet.server.play.PlayerPositionAndLookPacket;
 import net.minestom.server.network.packet.server.play.ServerDifficultyPacket;
 import net.minestom.server.registry.Registries;
 import net.minestom.server.world.Difficulty;
@@ -41,6 +42,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -583,6 +585,88 @@ final class LegacySession {
         } catch (Throwable ignored) {
         }
         return !java.util.Objects.equals(before, world);
+    }
+
+    // ---------------------------------------------------------------- from one world to the next
+
+    /**
+     * True from the moment the client is told of another world until it is put into it. A 1.8 client does not move
+     * its own player on while a chunk within 32 blocks is missing, and draws every frame somewhere between the last
+     * place and the new one: the view swings between the two. So it stays behind the loading screen until they are there.
+     */
+    private boolean arriving;
+    private int arrivals;
+    private final List<PlayerPositionAndLookPacket> places = new ArrayList<>();
+    /** What the client knows of its own player; it makes a new one in every world and forgets it. */
+    final java.util.Map<String, byte[]> ownAttributes = new java.util.LinkedHashMap<>();
+    final java.util.Map<Integer, net.minestom.server.entity.Metadata.Entry<?>> ownLook = new java.util.HashMap<>();
+    private static final long LONGEST_ARRIVAL = 3000L;
+
+    /** The client is on its way to another world, with nothing of the one before. */
+    void leaveWorld() {
+        int now;
+        synchronized (places) {
+            chunks.clear();
+            entities().clear();
+            entities().track(playerEntityId, "minecraft:player");
+            riders.clear();
+            places.clear();
+            arriving = true;
+            now = ++arrivals;
+        }
+        Thread.ofVirtual().start(() -> {
+            try {
+                Thread.sleep(LONGEST_ARRIVAL);
+                synchronized (places) { if (arriving && now == arrivals && !closed) arrive(); }
+            } catch (IOException | InterruptedException ignored) { }
+        });
+    }
+
+    boolean arriving() { synchronized (places) { return arriving; } }
+
+    /** Puts the client somewhere, now or when the world it goes to is there. */
+    void place(PlayerPositionAndLookPacket to) throws IOException {
+        synchronized (places) {
+            if (!arriving) { sendPlace(to); return; }
+            if ((to.flags() & 31) == 0) places.clear(); // whatever came before does not matter any more
+            places.add(to);
+            arriveIfReady();
+        }
+    }
+
+    void arriveIfReady() throws IOException {
+        synchronized (places) {
+            if (!arriving || places.isEmpty()) return;
+            Point at = places.getFirst().position();
+            for (int x = at.blockX() - 32 >> 4; x <= at.blockX() + 32 >> 4; x++)
+                for (int z = at.blockZ() - 32 >> 4; z <= at.blockZ() + 32 >> 4; z++)
+                    if (!chunks.contains((long) x << 32 | z & 0xFFFFFFFFL)) return;
+            arrive();
+        }
+    }
+
+    private void arrive() throws IOException {
+        arriving = false;
+        for (PlayerPositionAndLookPacket to : places) sendPlace(to);
+        places.clear();
+        for (LegacyBossBar bar : bossBars()) bar.showAgain();
+    }
+
+    private void sendPlace(PlayerPositionAndLookPacket to) throws IOException {
+        markTeleport(to.teleportId(), to.position(), to.flags());
+        if ((to.flags() & 7) == 0) {
+            playerX = to.position().x();
+            playerY = to.position().y();
+            playerZ = to.position().z();
+        }
+        Wire.Writer w = new Wire.Writer();
+        w.writeDouble(to.position().x());
+        w.writeDouble(to.position().y());
+        w.writeDouble(to.position().z());
+        w.writeFloat(to.yaw());
+        w.writeFloat(to.pitch());
+        w.writeByte(to.flags() & 0x1F);
+        sendLegacy(0x08, w.toByteArray());
     }
 
     void setDifficulty(Difficulty d) {

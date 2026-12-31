@@ -60,6 +60,55 @@ final class SeenTest {
                 + " near, " + bodies + " drawn, " + lines + " with all their lines, " + under + " right under them, " + names + " with a name on them, there after " + since + " ms");
     }
 
+    /**
+     * From one world to the next with a ping of 150 ms. The client has to be told to forget the old world, and is put
+     * into the new one once, when the chunks within 32 blocks are there. Before that a 1.8 client does not move its
+     * player on and draws it swinging between the old place and the new one, among what is left of the old world.
+     */
+    static void worlds() throws Exception {
+        LegacyTestClient c = new LegacyTestClient("PlayOne");
+        Player p = PlayTest.player("PlayOne");
+        c.lag = 150;
+        c.stand(2500);
+        check(c.blind == 0 && c.teleports > 0, "after login: " + c.teleports + " places, " + c.blind + " before the world was there");
+        check(c.chat.stream().noneMatch(l -> l.contains("maps loaded")), "nothing said about loaded maps");
+        go(c, p, "the bed in the Game Menu", () -> {
+            c.hold(0);
+            c.use();
+            await(() -> c.windowId != 0, 3);
+            c.stand(300);
+            c.click(11, 0, 0);
+        }, () -> Lobby.BEDWARS.equals(Lobby.familyOf(p.getInstance())));
+        check(p.getPosition().distance(Lobby.spawnFor(Lobby.BEDWARS)) < 3, "at the spawn of the Bed Wars lobby: " + p.getPosition());
+        for (String to : new String[]{"skywars", "main", "duels", "bedwars"})
+            go(c, p, "/lobby " + to, () -> c.say("/lobby " + to), () -> Lobby.familyKey(to).equals(Lobby.familyOf(p.getInstance())));
+        go(c, p, "into a game", () -> c.say("/play bedwars_eight_one"), () -> Lobby.gameOf(p) != null);
+        go(c, p, "back to the lobby", () -> { c.say("/lobby"); c.stand(300); if (!Lobby.isInLobby(p)) c.say("/lobby"); }, () -> Lobby.isInLobby(p));
+        check(c.level == Profiles.get(p).networkLevel, "level bar " + c.level + ", profile " + Profiles.get(p).networkLevel);
+        check(c.own.getOrDefault(36, -1) == 345, "compass in the first slot: " + c.own.get(36));
+        int joined = c.chat.size();
+        c.say("/lobby main");
+        c.stand(1500);
+        long lines = c.chat.subList(joined, c.chat.size()).stream().filter(l -> l.contains("joined the lobby")).count();
+        check(lines <= 1, "join lines for one change of lobby: " + lines);
+        c.close();
+    }
+
+    private interface Way { void take() throws Exception; }
+
+    private static void go(LegacyTestClient c, Player p, String how, Way way, java.util.function.BooleanSupplier there) throws Exception {
+        int worlds = c.worlds, places = c.teleports, blind = c.blind, doubled = c.doubled;
+        c.trail = new java.util.concurrent.CopyOnWriteArrayList<>();
+        way.take();
+        await(there, 10);
+        c.stand(2500);
+        boolean ok = there.getAsBoolean() && c.worlds - worlds == 2 && c.teleports - places == 1 && c.blind == blind && c.doubled == doubled
+                && Math.abs(c.x - p.getPosition().x()) + Math.abs(c.z - p.getPosition().z()) < 0.1;
+        if (!ok) c.trail.stream().filter(l -> !l.contains("chunk ") && !l.contains("unload")).forEach(l -> System.out.println("[play]   " + l));
+        check(ok, how + ": old world " + (c.worlds - worlds == 2 ? "forgotten" : "kept") + ", " + (c.teleports - places) + " places, "
+                + (c.blind - blind) + " before the world was there, " + (c.doubled - doubled) + " chunks laid over old ones");
+    }
+
     static void npcs() throws Exception {
         LegacyTestClient c = new LegacyTestClient("PlayOne");
         Player p = PlayTest.player("PlayOne");

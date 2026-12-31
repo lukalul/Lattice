@@ -70,6 +70,7 @@ final class PlayTest {
                         case "npcs" -> SeenTest.npcs();
                         case "holograms" -> SeenTest.holograms();
                         case "hurt" -> SeenTest.hurt();
+                        case "worlds" -> SeenTest.worlds();
                         case "memory" -> memory();
                         case "load" -> load();
                         default -> check(false, "unknown part " + part);

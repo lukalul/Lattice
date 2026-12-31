@@ -181,7 +181,7 @@ public final class Trainer {
 
     private static InstanceContainer buildDuelWorld() {
         try {
-            InstanceContainer inst = MinecraftServer.getInstanceManager().createInstanceContainer();
+            InstanceContainer inst = net.h2020.minestom.Worlds.create();
             for (int x = -22; x <= 22; x++)
                 for (int z = -22; z <= 22; z++)
                     inst.setBlock(x, DUEL_FLOOR_Y, z, Block.STONE);
@@ -486,7 +486,7 @@ public final class Trainer {
         MapInfo map = templates.get(Math.abs(mapCursor) % templates.size());
         mapCursor++;
         try {
-            InstanceContainer inst = MinecraftServer.getInstanceManager().createInstanceContainer();
+            InstanceContainer inst = net.h2020.minestom.Worlds.create();
             net.h2020.minestom.Arena arena = new net.h2020.minestom.Arena(map, inst, CTX.slimeRoot());
             BedwarsGame g = new BedwarsGame(arena);
             CTX.games().add(inst, g);

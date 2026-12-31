@@ -61,6 +61,13 @@ final class LegacyBossBar {
         }
     }
 
+    /** The wither is gone with the world it was in. */
+    void showAgain() {
+        if (!visible) return;
+        visible = false;
+        show();
+    }
+
     private void update() {
         try {
             Wire.Writer w = new Wire.Writer();

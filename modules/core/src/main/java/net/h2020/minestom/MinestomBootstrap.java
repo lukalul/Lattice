@@ -46,7 +46,7 @@ public final class MinestomBootstrap {
                 + (LatticeConfig.get().disabledTags.isEmpty() ? ""
                         : " (disabled tags: " + LatticeConfig.get().disabledTags + ")"));
 
-        InstanceContainer lobby = MinecraftServer.getInstanceManager().createInstanceContainer();
+        InstanceContainer lobby = Worlds.create();
         java.nio.file.Path slimeRoot = java.nio.file.Path.of(System.getProperty("lattice.slime", "slime_worlds"));
         Profiles.init(java.nio.file.Path.of(System.getProperty("lattice.profiles",
                 "run/plugins/Lattice/profiles.yml")));
@@ -221,6 +221,7 @@ public final class MinestomBootstrap {
         events.addListener(AsyncPlayerConfigurationEvent.class, event -> {
             if (ManagementCommands.blockJoin(event.getPlayer())) return;
             ManagementCommands.dropOlder(event.getPlayer());
+            event.getPlayer().setRespawnPoint(spawn);
             event.setSpawningInstance(lobby);
         });
         events.addListener(PlayerSpawnEvent.class, event -> {
@@ -235,8 +236,6 @@ public final class MinestomBootstrap {
                 Profiles.get(p);
                 Lobby.send(p);
                 LobbyVisibility.sync(p);
-                p.sendMessage(Component.text(
-                        "Lattice (Minestom port). " + catalog.size() + " maps loaded. Try /lattice maps bedwars"));
             }
         });
 

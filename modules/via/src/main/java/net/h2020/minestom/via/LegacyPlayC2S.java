@@ -94,6 +94,7 @@ final class LegacyPlayC2S {
             case 0x03 -> { // Player (onGround)
                 boolean onGround = r.readBoolean();
                 s.onGround = onGround;
+                if (s.arriving()) return; // still behind the loading screen
                 s.modern().writeClient(ConnectionState.PLAY, new ClientPlayerPositionStatusPacket(onGround, false));
             }
             case 0x04 -> { // Player Position
@@ -105,6 +106,7 @@ final class LegacyPlayC2S {
                 s.playerY = y;
                 s.playerZ = z;
                 s.onGround = onGround;
+                if (s.arriving()) return; // still behind the loading screen
                 s.modern().writeClient(ConnectionState.PLAY, new ClientPlayerPositionPacket(new Vec(x, y, z), onGround, false));
             }
             case 0x05 -> { // Player Look
@@ -114,6 +116,7 @@ final class LegacyPlayC2S {
                 s.playerYaw = yaw;
                 s.playerPitch = pitch;
                 s.onGround = onGround;
+                if (s.arriving()) return; // still behind the loading screen
                 s.modern().writeClient(ConnectionState.PLAY, new ClientPlayerRotationPacket(yaw, pitch, onGround, false));
             }
             case 0x06 -> { // Player Position and Look
@@ -130,6 +133,7 @@ final class LegacyPlayC2S {
                 s.playerPitch = pitch;
                 s.onGround = onGround;
                 if (s.awaitsTeleport() && s.answersTeleport(x, y, z)) s.confirmTeleport(x, y, z, yaw, pitch);
+                if (s.arriving()) return; // still behind the loading screen
                 s.modern().writeClient(ConnectionState.PLAY, new ClientPlayerPositionAndRotationPacket(
                         new Pos(x, y, z, yaw, pitch), onGround, false));
             }

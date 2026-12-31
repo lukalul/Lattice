@@ -58,7 +58,7 @@ public final class PracticeGame implements LatticeGame {
 
     public PracticeGame(GameModes.Mode mode) {
         this.mode = mode;
-        this.instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+        this.instance = Worlds.create();
         // practice fireballs use the Lattice gadget (FireballGadget); don't arm Polyp's BedWars fireball here
         io.github.term4.polyp.Polyp.getInstance().profiles().setInstance(instance,
                 io.github.term4.polyp.MechanicsKeys.PROJECTILES,

@@ -27,7 +27,7 @@ public final class LobbyWorlds {
 
     public static Loaded load(String family, MapCatalog catalog, Path slimeRoot) {
         String fam = Lobby.familyKey(family);
-        InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+        InstanceContainer instance = Worlds.create();
         Pos saved = Lobby.savedSpawn(fam);
         Pos at = saved != null ? saved : LobbyNpcs.readSpawn(Lobby.npcFile(), fam);
         if (at == null) at = defaultSpawn(fam);

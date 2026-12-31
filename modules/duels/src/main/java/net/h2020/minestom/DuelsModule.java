@@ -38,7 +38,7 @@ public final class DuelsModule implements LatticeModule {
                 return startDuel(g, map, player, null, dm == null ? DuelsModes.CLASSIC : dm);
             }
             @Override public Object createGame(Games g, MapInfo map, GameModes.Mode mode) {
-                InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+                InstanceContainer instance = Worlds.create();
                 DuelsModes.Mode dm = DuelsModes.byId(mode.id());
                 DuelsGame game = new DuelsGame(new Arena(map, instance, g.slimeRoot()),
                         dm == null ? DuelsModes.CLASSIC : dm);
@@ -349,7 +349,7 @@ public final class DuelsModule implements LatticeModule {
     }
 
     private static String startDuel(Games g, MapInfo map, Player first, Player second, DuelsModes.Mode mode) {
-        InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
+        InstanceContainer instance = Worlds.create();
         DuelsGame game = new DuelsGame(new Arena(map, instance, g.slimeRoot()), mode);
         g.add(instance, game);
         game.start();

@@ -110,6 +110,7 @@ final class LegacyPlayS2C {
             LegacyChunks.writeChunkPacket(w, chunk, s.registries(), s.hasSkyLight(), s.bottomSection, tiles);
             s.sendLegacy(0x21, w.toByteArray());
             for (LegacyTiles.At t : tiles) LegacyTiles.send(s, t.x(), t.y(), t.z(), t.state());
+            s.arriveIfReady();
         } else if (p instanceof net.minestom.server.network.packet.server.play.UnloadChunkPacket unload) {
             Wire.Writer w = new Wire.Writer();
             LegacyChunks.writeEmptyChunk(w, unload.chunkX(), unload.chunkZ());
@@ -263,15 +264,7 @@ final class LegacyPlayS2C {
             w.writeByte(1); // a leash; riding goes through the passengers
             s.sendLegacy(0x1B, w.toByteArray());
         } else if (p instanceof PlayerPositionAndLookPacket pos) {
-            s.markTeleport(pos.teleportId(), pos.position(), pos.flags());
-            Wire.Writer w = new Wire.Writer();
-            w.writeDouble(pos.position().x());
-            w.writeDouble(pos.position().y());
-            w.writeDouble(pos.position().z());
-            w.writeFloat(pos.yaw());
-            w.writeFloat(pos.pitch());
-            w.writeByte(pos.flags() & 0x1F);
-            s.sendLegacy(0x08, w.toByteArray());
+            s.place(pos);
         } else if (p instanceof PlayerAbilitiesPacket ab) {
             Wire.Writer w = new Wire.Writer();
             w.writeByte(ab.flags());
@@ -364,9 +357,7 @@ final class LegacyPlayS2C {
             Wire.Writer w = new Wire.Writer();
             if (other) {
                 // the client only drops the old world, its chunks and its entities for another dimension
-                s.chunks.clear();
-                s.entities().clear();
-                s.entities().track(s.playerEntityId, "minecraft:player");
+                s.leaveWorld();
                 w.writeInt(s.dimension == 0 ? -1 : 0);
                 w.writeByte(s.difficulty);
                 w.writeByte(s.gameMode);
@@ -379,6 +370,11 @@ final class LegacyPlayS2C {
             w.writeByte(s.gameMode);
             w.writeString("default");
             s.sendLegacy(0x07, w.toByteArray());
+            // a client of today keeps these two if told so, this one starts anew every time
+            if ((respawn.copyData() & 1) == 0) s.ownAttributes.clear();
+            if ((respawn.copyData() & 2) == 0) s.ownLook.clear();
+            sendAttributes(s, s.playerEntityId, s.ownAttributes.values());
+            if (!s.ownLook.isEmpty()) handleMetadata(s, new EntityMetaDataPacket(s.playerEntityId, Map.copyOf(s.ownLook)));
         } else if (p instanceof KeepAlivePacket ka) {
             s.lastKeepAliveId = ka.id();
             if (Boolean.getBoolean("lattice.via.debug")) {
@@ -606,8 +602,7 @@ final class LegacyPlayS2C {
 
     private static void handleAttributes(LegacySession s,
             net.minestom.server.network.packet.server.play.EntityAttributesPacket packet) throws IOException {
-        Wire.Writer w = new Wire.Writer();
-        int count = 0;
+        List<byte[]> all = new ArrayList<>();
         for (var property : packet.properties()) {
             String key = switch (property.attribute().key().value()) {
                 case "movement_speed" -> "generic.movementSpeed";
@@ -618,7 +613,7 @@ final class LegacyPlayS2C {
                 default -> null;
             };
             if (key == null) continue;
-            count++;
+            Wire.Writer w = new Wire.Writer();
             w.writeString(key);
             w.writeDouble(property.value());
             w.writeVarInt(property.modifiers().size());
@@ -630,19 +625,25 @@ final class LegacyPlayS2C {
                 w.writeDouble(m.amount());
                 w.writeByte(m.operation().ordinal());
             }
+            all.add(w.toByteArray());
+            if (packet.entityId() == s.playerEntityId) s.ownAttributes.put(key, w.toByteArray());
         }
-        if (count == 0) return;
-        Wire.Writer head = new Wire.Writer();
-        head.writeVarInt(packet.entityId());
-        head.writeInt(count);
-        head.writeBytes(w.toByteArray());
-        s.sendLegacy(0x20, head.toByteArray());
+        sendAttributes(s, packet.entityId(), all);
+    }
+
+    private static void sendAttributes(LegacySession s, int entity, java.util.Collection<byte[]> all) throws IOException {
+        if (all.isEmpty()) return;
+        Wire.Writer w = new Wire.Writer();
+        w.writeVarInt(entity);
+        w.writeInt(all.size());
+        for (byte[] one : all) w.writeBytes(one);
+        s.sendLegacy(0x20, w.toByteArray());
     }
 
     private static void handleJoin(LegacySession s, JoinGamePacket join) throws IOException {
         s.playerEntityId = join.entityId();
         s.setDimensionFromSpawnInfo(join.playerSpawnInfo());
-        s.entities().track(join.entityId(), "minecraft:player");
+        s.leaveWorld();
         Wire.Writer w = new Wire.Writer();
         w.writeInt(join.entityId());
         int gm = s.gameMode & 7;
@@ -810,6 +811,7 @@ final class LegacyPlayS2C {
         LegacyEntityTracker.TrackedEntity te = s.entities().get(md.entityId());
         if (te == null) return;
         Map<Integer, Metadata.Entry<?>> entries = md.entries();
+        if (md.entityId() == s.playerEntityId) s.ownLook.putAll(entries);
         if (te.display) {
             handleDisplay(s, md.entityId(), te, entries);
             return;

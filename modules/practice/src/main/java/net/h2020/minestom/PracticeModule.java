@@ -515,7 +515,7 @@ public final class PracticeModule implements LatticeModule {
             if (old != null) ctx.games().remove(old.game);
             PracticeGame run = active(ctx, p);
             if (run != null) run.leave(p.getUuid());
-            InstanceContainer inst = MinecraftServer.getInstanceManager().createInstanceContainer();
+            InstanceContainer inst = Worlds.create();
             buildEditorArena(inst);
             EditorGame eg = new EditorGame(id, inst);
             ctx.games().add(inst, eg);
