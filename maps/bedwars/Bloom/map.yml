@@ -3,7 +3,6 @@ name: "Bloom"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 73
-build-floor-estimated: true
 teams: [8]
 build-limit: 100
 bounds:
@@ -137,4 +136,4 @@ points:
   spectator:
     - {x: 0.5, y: 106, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 169, z: 0.5}
+    - {x: 0.5, y: 147, z: 0.5}

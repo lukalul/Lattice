@@ -1,126 +1,126 @@
 # Annotated by the built-in importer (net.h2020.maps.MapImporter). Check points in-game.
 name: "Ambush"
 family: BEDWARS
-build-floor: 75
 generator-speed: Fast Iron
-teams: [8]
 build-limit: 102
+build-floor: 67
+teams: [8]
 bounds:
   min: {x: -139, y: 0, z: -139}
   max: {x: 139, y: 255, z: 139}
 points:
   team.red.bed:
-    - {x: 44, y: 75, z: -98}
-    - {x: 44, y: 75, z: -99}
-  team.red.spawn:
-    - {x: 44.5, y: 75, z: -108.5, yaw: 22.3}
-  team.red.generator:
-    - {x: 44.5, y: 75, z: -111.5}
-  team.red.shop:
-    - {x: 41.5, y: 75, z: -111.5, yaw: 20.399999618530273}
-  team.red.upgrades:
-    - {x: 47.5, y: 75, z: -111.5, yaw: 23.100000381469727}
-  team.red.base:
-    - {x: 28, y: 65, z: -124}
-    - {x: 60, y: 95, z: -89}
-  team.blue.bed:
     - {x: 98, y: 75, z: -44}
     - {x: 99, y: 75, z: -44}
-  team.blue.spawn:
-    - {x: 109.5, y: 75, z: -43.5, yaw: 68.3}
-  team.blue.generator:
-    - {x: 112.5, y: 75, z: -43.5}
-  team.blue.shop:
-    - {x: 112.5, y: 75, z: -46.5, yaw: 67.5}
-  team.blue.upgrades:
-    - {x: 112.5, y: 75, z: -40.5, yaw: 70.19999694824219}
-  team.blue.base:
+  team.red.spawn:
+    - {x: 109, y: 75, z: -44, yaw: 96.34}
+  team.red.generator:
+    - {x: 113.5, y: 75, z: -43.5}
+  team.red.shop:
+    - {x: 108.5, y: 75, z: -38.5, yaw: 180}
+  team.red.upgrades:
+    - {x: 108.5, y: 75, z: -48.5}
+  team.red.base:
     - {x: 89, y: 65, z: -60}
     - {x: 124, y: 95, z: -28}
-  team.green.bed:
+  team.blue.bed:
     - {x: 98, y: 75, z: 44}
     - {x: 99, y: 75, z: 44}
-  team.green.spawn:
-    - {x: 109.5, y: 75, z: 44.5, yaw: 112.1}
-  team.green.generator:
-    - {x: 112.5, y: 75, z: 44.5}
-  team.green.shop:
-    - {x: 112.5, y: 75, z: 41.5, yaw: 110.19999694824219}
-  team.green.upgrades:
-    - {x: 112.5, y: 75, z: 47.5, yaw: 112.9000015258789}
-  team.green.base:
+  team.blue.spawn:
+    - {x: 110, y: 75, z: 44, yaw: 98.13}
+  team.blue.generator:
+    - {x: 113.5, y: 75, z: 44.5}
+  team.blue.shop:
+    - {x: 108.5, y: 75, z: 49.5, yaw: 180}
+  team.blue.upgrades:
+    - {x: 108.5, y: 75, z: 39.5}
+  team.blue.base:
     - {x: 89, y: 65, z: 28}
     - {x: 124, y: 95, z: 60}
-  team.yellow.bed:
+  team.green.bed:
     - {x: 44, y: 75, z: 98}
     - {x: 44, y: 75, z: 99}
-  team.yellow.spawn:
-    - {x: 44.5, y: 75, z: 109.5, yaw: 157.9}
-  team.yellow.generator:
-    - {x: 44.5, y: 75, z: 112.5}
-  team.yellow.shop:
-    - {x: 47.5, y: 75, z: 112.5, yaw: 157.10000610351562}
-  team.yellow.upgrades:
-    - {x: 41.5, y: 75, z: 112.5, yaw: 159.8000030517578}
-  team.yellow.base:
+  team.green.spawn:
+    - {x: 45, y: 75, z: 109, yaw: -173.66}
+  team.green.generator:
+    - {x: 44.5, y: 75, z: 113.5}
+  team.green.shop:
+    - {x: 39.5, y: 75, z: 108.5, yaw: -90}
+  team.green.upgrades:
+    - {x: 49.5, y: 75, z: 108.5, yaw: 90}
+  team.green.base:
     - {x: 28, y: 65, z: 89}
     - {x: 60, y: 95, z: 124}
-  team.aqua.bed:
+  team.yellow.bed:
     - {x: -44, y: 75, z: 98}
     - {x: -44, y: 75, z: 99}
-  team.aqua.spawn:
-    - {x: -43.5, y: 75, z: 109.5, yaw: 201.7}
-  team.aqua.generator:
-    - {x: -43.5, y: 75, z: 112.5}
-  team.aqua.shop:
-    - {x: -40.5, y: 75, z: 112.5, yaw: 199.8000030517578}
-  team.aqua.upgrades:
-    - {x: -46.5, y: 75, z: 112.5, yaw: 202.5}
-  team.aqua.base:
+  team.yellow.spawn:
+    - {x: -43, y: 75, z: 110, yaw: -171.87}
+  team.yellow.generator:
+    - {x: -43.5, y: 75, z: 113.5}
+  team.yellow.shop:
+    - {x: -48.5, y: 75, z: 108.5, yaw: -90}
+  team.yellow.upgrades:
+    - {x: -38.5, y: 75, z: 108.5, yaw: 90}
+  team.yellow.base:
     - {x: -60, y: 65, z: 89}
     - {x: -28, y: 95, z: 124}
-  team.white.bed:
+  team.aqua.bed:
     - {x: -98, y: 75, z: 44}
     - {x: -99, y: 75, z: 44}
-  team.white.spawn:
-    - {x: -108.5, y: 75, z: 44.5, yaw: 247.7}
-  team.white.generator:
-    - {x: -111.5, y: 75, z: 44.5}
-  team.white.shop:
-    - {x: -111.5, y: 75, z: 47.5, yaw: 246.89999389648438}
-  team.white.upgrades:
-    - {x: -111.5, y: 75, z: 41.5, yaw: 249.60000610351562}
-  team.white.base:
+  team.aqua.spawn:
+    - {x: -108, y: 75, z: 45, yaw: -83.66}
+  team.aqua.generator:
+    - {x: -112.5, y: 75, z: 44.5}
+  team.aqua.shop:
+    - {x: -107.5, y: 75, z: 39.5}
+  team.aqua.upgrades:
+    - {x: -107.5, y: 75, z: 49.5, yaw: 180}
+  team.aqua.base:
     - {x: -124, y: 65, z: 28}
     - {x: -89, y: 95, z: 60}
-  team.pink.bed:
+  team.white.bed:
     - {x: -98, y: 75, z: -44}
     - {x: -99, y: 75, z: -44}
-  team.pink.spawn:
-    - {x: -108.5, y: 75, z: -43.5, yaw: 291.8}
-  team.pink.generator:
-    - {x: -111.5, y: 75, z: -43.5}
-  team.pink.shop:
-    - {x: -111.5, y: 75, z: -40.5, yaw: 290}
-  team.pink.upgrades:
-    - {x: -111.5, y: 75, z: -46.5, yaw: 292.6000061035156}
-  team.pink.base:
+  team.white.spawn:
+    - {x: -109, y: 75, z: -43, yaw: -81.87}
+  team.white.generator:
+    - {x: -112.5, y: 75, z: -43.5}
+  team.white.shop:
+    - {x: -107.5, y: 75, z: -48.5}
+  team.white.upgrades:
+    - {x: -107.5, y: 75, z: -38.5, yaw: 180}
+  team.white.base:
     - {x: -124, y: 65, z: -60}
     - {x: -89, y: 95, z: -28}
-  team.gray.bed:
+  team.pink.bed:
     - {x: -44, y: 75, z: -98}
     - {x: -44, y: 75, z: -99}
-  team.gray.spawn:
-    - {x: -43.5, y: 75, z: -108.5, yaw: 338.2}
-  team.gray.generator:
-    - {x: -43.5, y: 75, z: -111.5}
-  team.gray.shop:
-    - {x: -46.5, y: 75, z: -111.5, yaw: 337.3999938964844}
-  team.gray.upgrades:
-    - {x: -40.5, y: 75, z: -111.5, yaw: 340}
-  team.gray.base:
+  team.pink.spawn:
+    - {x: -44, y: 75, z: -108, yaw: 6.34}
+  team.pink.generator:
+    - {x: -43.5, y: 75, z: -112.5}
+  team.pink.shop:
+    - {x: -38.5, y: 75, z: -107.5, yaw: 90}
+  team.pink.upgrades:
+    - {x: -48.5, y: 75, z: -107.5, yaw: -90}
+  team.pink.base:
     - {x: -60, y: 65, z: -124}
     - {x: -28, y: 95, z: -89}
+  team.gray.bed:
+    - {x: 44, y: 75, z: -98}
+    - {x: 44, y: 75, z: -99}
+  team.gray.spawn:
+    - {x: 44, y: 75, z: -109, yaw: 8.13}
+  team.gray.generator:
+    - {x: 44.5, y: 75, z: -112.5}
+  team.gray.shop:
+    - {x: 49.5, y: 75, z: -107.5, yaw: 90}
+  team.gray.upgrades:
+    - {x: 39.5, y: 75, z: -107.5, yaw: -90}
+  team.gray.base:
+    - {x: 28, y: 65, z: -124}
+    - {x: 60, y: 95, z: -89}
   gen.diamond:
     - {x: -66.5, y: 78, z: -66.5}
     - {x: -66.5, y: 78, z: 67.5}
@@ -136,4 +136,85 @@ points:
   spectator:
     - {x: 0.5, y: 100, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 171, z: 0.5}
+    - {x: 0.5, y: 149, z: 0.5}
+  nobuild:
+    - {x: 104, y: 70, z: -50}
+    - {x: 114, y: 80, z: -38}
+    - {x: 110, y: 72, z: -47}
+    - {x: 116, y: 78, z: -41}
+    - {x: 107, y: 70, z: -40}
+    - {x: 109, y: 80, z: -38}
+    - {x: 107, y: 70, z: -50}
+    - {x: 109, y: 80, z: -48}
+    - {x: 105, y: 70, z: 38}
+    - {x: 115, y: 80, z: 50}
+    - {x: 110, y: 72, z: 41}
+    - {x: 116, y: 78, z: 47}
+    - {x: 107, y: 70, z: 48}
+    - {x: 109, y: 80, z: 50}
+    - {x: 107, y: 70, z: 38}
+    - {x: 109, y: 80, z: 40}
+    - {x: 39, y: 70, z: 104}
+    - {x: 51, y: 80, z: 114}
+    - {x: 41, y: 72, z: 110}
+    - {x: 47, y: 78, z: 116}
+    - {x: 38, y: 70, z: 107}
+    - {x: 40, y: 80, z: 109}
+    - {x: 48, y: 70, z: 107}
+    - {x: 50, y: 80, z: 109}
+    - {x: -49, y: 70, z: 105}
+    - {x: -37, y: 80, z: 115}
+    - {x: -47, y: 72, z: 110}
+    - {x: -41, y: 78, z: 116}
+    - {x: -50, y: 70, z: 107}
+    - {x: -48, y: 80, z: 109}
+    - {x: -40, y: 70, z: 107}
+    - {x: -38, y: 80, z: 109}
+    - {x: -113, y: 70, z: 39}
+    - {x: -103, y: 80, z: 51}
+    - {x: -116, y: 72, z: 41}
+    - {x: -110, y: 78, z: 47}
+    - {x: -109, y: 70, z: 38}
+    - {x: -107, y: 80, z: 40}
+    - {x: -109, y: 70, z: 48}
+    - {x: -107, y: 80, z: 50}
+    - {x: -114, y: 70, z: -49}
+    - {x: -104, y: 80, z: -37}
+    - {x: -116, y: 72, z: -47}
+    - {x: -110, y: 78, z: -41}
+    - {x: -109, y: 70, z: -50}
+    - {x: -107, y: 80, z: -48}
+    - {x: -109, y: 70, z: -40}
+    - {x: -107, y: 80, z: -38}
+    - {x: -50, y: 70, z: -113}
+    - {x: -38, y: 80, z: -103}
+    - {x: -47, y: 72, z: -116}
+    - {x: -41, y: 78, z: -110}
+    - {x: -40, y: 70, z: -109}
+    - {x: -38, y: 80, z: -107}
+    - {x: -50, y: 70, z: -109}
+    - {x: -48, y: 80, z: -107}
+    - {x: 38, y: 70, z: -114}
+    - {x: 50, y: 80, z: -104}
+    - {x: 41, y: 72, z: -116}
+    - {x: 47, y: 78, z: -110}
+    - {x: 48, y: 70, z: -109}
+    - {x: 50, y: 80, z: -107}
+    - {x: 38, y: 70, z: -109}
+    - {x: 40, y: 80, z: -107}
+    - {x: -70, y: 76, z: -70}
+    - {x: -64, y: 82, z: -64}
+    - {x: -70, y: 76, z: 64}
+    - {x: -64, y: 82, z: 70}
+    - {x: 64, y: 76, z: -70}
+    - {x: 70, y: 82, z: -64}
+    - {x: 64, y: 76, z: 64}
+    - {x: 70, y: 82, z: 70}
+    - {x: -33, y: 77, z: -33}
+    - {x: -27, y: 83, z: -27}
+    - {x: -33, y: 77, z: 27}
+    - {x: -27, y: 83, z: 33}
+    - {x: 27, y: 77, z: -33}
+    - {x: 33, y: 83, z: -27}
+    - {x: 27, y: 77, z: 27}
+    - {x: 33, y: 83, z: 33}

@@ -3,7 +3,6 @@ name: "Tidings"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 64
-build-floor-estimated: true
 teams: [8]
 build-limit: 96
 bounds:
@@ -137,4 +136,4 @@ points:
   spectator:
     - {x: 0.5, y: 97, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 161, z: 0.5}
+    - {x: 0.5, y: 139, z: 0.5}

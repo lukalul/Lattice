@@ -3,7 +3,6 @@ name: "Metro"
 family: BEDWARS
 teams: [8]
 build-floor: 81
-build-floor-estimated: true
 build-limit: 96
 bounds:
   min: {x: -108, y: 0, z: -108}
@@ -136,4 +135,4 @@ points:
   spectator:
     - {x: 0.5, y: 114, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 185, z: 0.5}
+    - {x: 0.5, y: 163, z: 0.5}

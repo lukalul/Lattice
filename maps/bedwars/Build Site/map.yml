@@ -1,10 +1,10 @@
 # Annotated by the built-in importer (net.h2020.maps.MapImporter). Check points in-game.
 name: "Build Site"
 family: BEDWARS
-build-floor: 63
 generator-speed: Fast Iron
-teams: [4]
 build-limit: 97
+build-floor: 63
+teams: [4]
 bounds:
   min: {x: -112, y: 0, z: -112}
   max: {x: 112, y: 255, z: 112}
@@ -13,13 +13,13 @@ points:
     - {x: 0, y: 68, z: -71}
     - {x: 0, y: 68, z: -72}
   team.red.spawn:
-    - {x: 0.5, y: 68, z: -85.5, yaw: 0.3}
+    - {x: 0, y: 68, z: -88, yaw: 8.13}
   team.red.generator:
     - {x: 0.5, y: 68, z: -91.5}
   team.red.shop:
-    - {x: 5.5, y: 68, z: -83.5, yaw: 3.8}
+    - {x: 5.5, y: 68, z: -83.5, yaw: 90}
   team.red.upgrades:
-    - {x: -4.5, y: 68, z: -83.5, yaw: 356.9}
+    - {x: -4.5, y: 68, z: -83.5, yaw: -90}
   team.red.base:
     - {x: -15, y: 58, z: -97}
     - {x: 15, y: 88, z: -66}
@@ -27,13 +27,13 @@ points:
     - {x: 71, y: 68, z: 0}
     - {x: 72, y: 68, z: 0}
   team.blue.spawn:
-    - {x: 86.5, y: 68, z: 0.5, yaw: 90.3}
+    - {x: 89, y: 68, z: 1, yaw: 81.87}
   team.blue.generator:
     - {x: 92.5, y: 68, z: 0.5}
   team.blue.shop:
-    - {x: 84.5, y: 68, z: 5.5, yaw: 93.7}
+    - {x: 84.5, y: 68, z: 5.5, yaw: 180}
   team.blue.upgrades:
-    - {x: 84.5, y: 68, z: -4.5, yaw: 87.0}
+    - {x: 84.5, y: 68, z: -4.5}
   team.blue.base:
     - {x: 66, y: 58, z: -15}
     - {x: 97, y: 88, z: 15}
@@ -41,13 +41,13 @@ points:
     - {x: 0, y: 68, z: 71}
     - {x: 0, y: 68, z: 72}
   team.green.spawn:
-    - {x: 0.5, y: 68, z: 86.5, yaw: 179.7}
+    - {x: 0, y: 68, z: 89, yaw: 171.87}
   team.green.generator:
     - {x: 0.5, y: 68, z: 92.5}
   team.green.shop:
-    - {x: -4.5, y: 68, z: 84.5, yaw: 183.0}
+    - {x: -4.5, y: 68, z: 84.5, yaw: -90}
   team.green.upgrades:
-    - {x: 5.5, y: 68, z: 84.5, yaw: 176.3}
+    - {x: 5.5, y: 68, z: 84.5, yaw: 90}
   team.green.base:
     - {x: -15, y: 58, z: 66}
     - {x: 15, y: 88, z: 97}
@@ -55,13 +55,13 @@ points:
     - {x: -71, y: 68, z: 0}
     - {x: -72, y: 68, z: 0}
   team.yellow.spawn:
-    - {x: -85.5, y: 68, z: 0.5, yaw: 269.7}
+    - {x: -88, y: 68, z: 0, yaw: -98.13}
   team.yellow.generator:
     - {x: -91.5, y: 68, z: 0.5}
   team.yellow.shop:
-    - {x: -83.5, y: 68, z: -4.5, yaw: 273.1}
+    - {x: -83.5, y: 68, z: -4.5}
   team.yellow.upgrades:
-    - {x: -83.5, y: 68, z: 5.5, yaw: 266.2}
+    - {x: -83.5, y: 68, z: 5.5, yaw: 180}
   team.yellow.base:
     - {x: -97, y: 58, z: -15}
     - {x: -66, y: 88, z: 15}
@@ -72,9 +72,55 @@ points:
     - {x: 45.5, y: 66, z: 45.5}
   gen.emerald:
     - {x: 0.5, y: 70, z: 0.5}
+    - {x: 0.5, y: 82, z: 0.5}
   mid:
     - {x: 0.5, y: 76, z: 0.5}
   spectator:
     - {x: 0.5, y: 93, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 166, z: 0.5}
+    - {x: 0.5, y: 144, z: 0.5}
+  nobuild:
+    - {x: -9, y: 59, z: -97}
+    - {x: 9, y: 77, z: -79}
+    - {x: -3, y: 65, z: -95}
+    - {x: 3, y: 71, z: -89}
+    - {x: 4, y: 63, z: -85}
+    - {x: 6, y: 73, z: -83}
+    - {x: -6, y: 63, z: -85}
+    - {x: -4, y: 73, z: -83}
+    - {x: 80, y: 59, z: -8}
+    - {x: 98, y: 77, z: 10}
+    - {x: 89, y: 65, z: -3}
+    - {x: 95, y: 71, z: 3}
+    - {x: 83, y: 63, z: 4}
+    - {x: 85, y: 73, z: 6}
+    - {x: 83, y: 63, z: -6}
+    - {x: 85, y: 73, z: -4}
+    - {x: -9, y: 59, z: 80}
+    - {x: 9, y: 77, z: 98}
+    - {x: -3, y: 65, z: 89}
+    - {x: 3, y: 71, z: 95}
+    - {x: -6, y: 63, z: 83}
+    - {x: -4, y: 73, z: 85}
+    - {x: 4, y: 63, z: 83}
+    - {x: 6, y: 73, z: 85}
+    - {x: -97, y: 59, z: -9}
+    - {x: -79, y: 77, z: 9}
+    - {x: -95, y: 65, z: -3}
+    - {x: -89, y: 71, z: 3}
+    - {x: -85, y: 63, z: -6}
+    - {x: -83, y: 73, z: -4}
+    - {x: -85, y: 63, z: 4}
+    - {x: -83, y: 73, z: 6}
+    - {x: -48, y: 64, z: -48}
+    - {x: -42, y: 70, z: -42}
+    - {x: -48, y: 64, z: 42}
+    - {x: -42, y: 70, z: 48}
+    - {x: 42, y: 64, z: -48}
+    - {x: 48, y: 70, z: -42}
+    - {x: 42, y: 64, z: 42}
+    - {x: 48, y: 70, z: 48}
+    - {x: -3, y: 68, z: -3}
+    - {x: 3, y: 74, z: 3}
+    - {x: -3, y: 80, z: -3}
+    - {x: 3, y: 86, z: 3}

@@ -3,7 +3,6 @@ name: "One Block"
 family: BEDWARS
 teams: [8]
 build-floor: 63
-build-floor-estimated: true
 build-limit: 96
 bounds:
   min: {x: -43, y: 0, z: -43}
@@ -128,4 +127,4 @@ points:
   spectator:
     - {x: 0, y: 96, z: 0}
   waiting.lobby:
-    - {x: 0, y: 120, z: 0}
+    - {x: 0, y: 98, z: 0}

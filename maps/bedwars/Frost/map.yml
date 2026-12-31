@@ -3,7 +3,6 @@ name: "Frost"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 64
-build-floor-estimated: true
 teams: [2]
 build-limit: 122
 bounds:
@@ -49,4 +48,4 @@ points:
   spectator:
     - {x: 0.5, y: 97, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 140, z: 0.5}
+    - {x: 0.5, y: 118, z: 0.5}

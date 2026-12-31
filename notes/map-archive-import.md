@@ -32,8 +32,8 @@ chests. `import_maps.py` therefore writes a `map.yml` with the family, a team co
 a `waiting_lobby` hint derived from the geometry — and a comment saying what is missing. It does not guess coordinates.
 
 To make the rest playable: author the points per map (`/h2020 map set`, or by hand), roughly 12 island cages plus mid
-chests for SkyWars, and 8 team spawn/bed/shop/generator sets for BedWars. The three BedWars maps that shipped with
-Swofty coordinates (Airshow, Lighthouse, Rooftop, Speedway — 40 points each) are the template for what that looks like.
+chests for SkyWars, and 8 team spawn/bed/shop/generator sets for BedWars. Where measured data exists,
+`tools/BedsImport.java` takes it over after checking it against the blocks of the world.
 
 ## Traps this cost, all written into the skill
 

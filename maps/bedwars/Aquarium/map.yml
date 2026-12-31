@@ -1,10 +1,10 @@
 # Annotated by the built-in importer (net.h2020.maps.MapImporter). Check points in-game.
 name: "Aquarium"
 family: BEDWARS
-build-floor: 65
 generator-speed: Fast Iron
-teams: [4]
 build-limit: 111
+build-floor: 65
+teams: [4]
 bounds:
   min: {x: -85, y: 0, z: -85}
   max: {x: 85, y: 255, z: 85}
@@ -13,13 +13,13 @@ points:
     - {x: 0, y: 87, z: -49}
     - {x: 0, y: 87, z: -48}
   team.red.spawn:
-    - {x: 0.5, y: 87, z: -58.5, yaw: 0.5}
+    - {x: 0.5, y: 87, z: -58.5}
   team.red.generator:
     - {x: 0.5, y: 87, z: -63.5}
   team.red.shop:
-    - {x: -4.5, y: 87, z: -63.5, yaw: 355.8999938964844}
+    - {x: 5.5, y: 87, z: -59, yaw: 90}
   team.red.upgrades:
-    - {x: 3.5, y: 87, z: -62.5, yaw: 3.200000047683716}
+    - {x: 5.5, y: 87, z: -57, yaw: 90}
   team.red.base:
     - {x: -11, y: 77, z: -70}
     - {x: 11, y: 107, z: -45}
@@ -27,13 +27,13 @@ points:
     - {x: 49, y: 87, z: 0}
     - {x: 48, y: 87, z: 0}
   team.blue.spawn:
-    - {x: 59.5, y: 87, z: 0.5, yaw: 90.5}
+    - {x: 59.5, y: 87, z: 0.5, yaw: 90}
   team.blue.generator:
     - {x: 64.5, y: 87, z: 0.5}
   team.blue.shop:
-    - {x: 64.5, y: 87, z: -4.5, yaw: 86}
+    - {x: 60, y: 87, z: 5.5, yaw: 180}
   team.blue.upgrades:
-    - {x: 63.5, y: 87, z: 3.5, yaw: 93.19999694824219}
+    - {x: 58, y: 87, z: 5.5, yaw: 180}
   team.blue.base:
     - {x: 45, y: 77, z: -11}
     - {x: 70, y: 107, z: 11}
@@ -41,13 +41,13 @@ points:
     - {x: 0, y: 87, z: 49}
     - {x: 0, y: 87, z: 48}
   team.green.spawn:
-    - {x: 0.5, y: 87, z: 59.5, yaw: 179.5}
+    - {x: 0.5, y: 87, z: 59.5, yaw: -180}
   team.green.generator:
     - {x: 0.5, y: 87, z: 64.5}
   team.green.shop:
-    - {x: 5.5, y: 87, z: 64.5, yaw: 175.10000610351562}
+    - {x: -4.5, y: 87, z: 60, yaw: -90}
   team.green.upgrades:
-    - {x: -2.5, y: 87, z: 63.5, yaw: 182.3000030517578}
+    - {x: -4.5, y: 87, z: 58, yaw: -90}
   team.green.base:
     - {x: -11, y: 77, z: 45}
     - {x: 11, y: 107, z: 70}
@@ -55,21 +55,21 @@ points:
     - {x: -49, y: 87, z: 0}
     - {x: -48, y: 87, z: 0}
   team.yellow.spawn:
-    - {x: -58.5, y: 87, z: 0.5, yaw: 269.5}
+    - {x: -58.5, y: 87, z: 0.5, yaw: -90}
   team.yellow.generator:
     - {x: -63.5, y: 87, z: 0.5}
   team.yellow.shop:
-    - {x: -63.5, y: 87, z: 5.5, yaw: 265}
+    - {x: -59, y: 87, z: -4.5}
   team.yellow.upgrades:
-    - {x: -62.5, y: 87, z: -2.5, yaw: 272.29998779296875}
+    - {x: -57, y: 87, z: -4.5}
   team.yellow.base:
     - {x: -70, y: 77, z: -11}
     - {x: -45, y: 107, z: 11}
   gen.diamond:
+    - {x: -40.5, y: 83, z: -38.5}
     - {x: -38.5, y: 82, z: 41.5}
     - {x: 39.5, y: 82, z: -40.5}
     - {x: 41.5, y: 82, z: 39.5}
-    - {x: -43.5, y: 89, z: -36.5}
   gen.emerald:
     - {x: -9.5, y: 95, z: -10.5}
     - {x: 8.5, y: 95, z: 11.5}
@@ -78,4 +78,49 @@ points:
   spectator:
     - {x: 0.5, y: 112, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 140, z: 0.5}
+    - {x: 0.5, y: 118, z: 0.5}
+  nobuild:
+    - {x: 53, y: 82, z: -5}
+    - {x: 65, y: 92, z: 5}
+    - {x: 61, y: 84, z: -3}
+    - {x: 67, y: 90, z: 3}
+    - {x: 59, y: 82, z: 4}
+    - {x: 61, y: 92, z: 6}
+    - {x: 57, y: 82, z: 4}
+    - {x: 59, y: 92, z: 6}
+    - {x: -5, y: 82, z: 53}
+    - {x: 5, y: 92, z: 65}
+    - {x: -3, y: 84, z: 61}
+    - {x: 3, y: 90, z: 67}
+    - {x: -6, y: 82, z: 59}
+    - {x: -4, y: 92, z: 61}
+    - {x: -6, y: 82, z: 57}
+    - {x: -4, y: 92, z: 59}
+    - {x: -65, y: 82, z: -5}
+    - {x: -53, y: 92, z: 5}
+    - {x: -67, y: 84, z: -3}
+    - {x: -61, y: 90, z: 3}
+    - {x: -60, y: 82, z: -6}
+    - {x: -58, y: 92, z: -4}
+    - {x: -58, y: 82, z: -6}
+    - {x: -56, y: 92, z: -4}
+    - {x: -5, y: 82, z: -65}
+    - {x: 5, y: 92, z: -53}
+    - {x: -3, y: 84, z: -67}
+    - {x: 3, y: 90, z: -61}
+    - {x: 4, y: 82, z: -60}
+    - {x: 6, y: 92, z: -58}
+    - {x: 4, y: 82, z: -58}
+    - {x: 6, y: 92, z: -56}
+    - {x: -44, y: 80, z: -42}
+    - {x: -38, y: 86, z: -36}
+    - {x: -42, y: 80, z: 38}
+    - {x: -36, y: 86, z: 44}
+    - {x: 36, y: 80, z: -44}
+    - {x: 42, y: 86, z: -38}
+    - {x: 38, y: 80, z: 36}
+    - {x: 44, y: 86, z: 42}
+    - {x: -13, y: 93, z: -14}
+    - {x: -7, y: 99, z: -8}
+    - {x: 5, y: 93, z: 8}
+    - {x: 11, y: 99, z: 14}

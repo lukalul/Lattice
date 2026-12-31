@@ -3,7 +3,6 @@ name: "Winterland"
 family: BEDWARS
 generator-speed: Slow Iron
 build-floor: 89
-build-floor-estimated: true
 teams: [8]
 build-limit: 96
 bounds:
@@ -137,4 +136,4 @@ points:
   spectator:
     - {x: 0.5, y: 122, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 146, z: 0.5}
+    - {x: 0.5, y: 124, z: 0.5}

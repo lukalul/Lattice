@@ -78,4 +78,4 @@ points:
   spectator:
     - {x: 0.5, y: 92, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 140, z: 0.5}
+    - {x: 0.5, y: 118, z: 0.5}

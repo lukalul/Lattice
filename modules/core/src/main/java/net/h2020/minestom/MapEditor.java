@@ -263,6 +263,8 @@ public final class MapEditor {
                 if (l.startsWith("family:") || l.startsWith("teams:") || l.startsWith("build-limit:")
                         || l.startsWith("build-floor:") || l.startsWith("generator-speed:") || l.startsWith("added:")) at = i + 1;
             }
+            // the last of these may have its values on lines of their own
+            while (at < lines.size() && (lines.get(at).startsWith("- ") || lines.get(at).startsWith("  - "))) at++;
             lines.add(at, tagLine.toString());
         }
         Files.write(f, lines, StandardCharsets.UTF_8);

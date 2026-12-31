@@ -1,9 +1,11 @@
-# Converted from Swofty-Developments/HypixelRecreation skywars/ancient_config.json
-# map id: ancient
+# Points measured in the world of the map.
 name: "Ancient"
 family: SKYWARS
 teams: [12, 8]
-build-limit: 256
+build-limit: 137
+bounds:
+  min: {x: -80, y: 0, z: -80}
+  max: {x: 80, y: 255, z: 80}
 points:
   island.0.cage:
     - {x: 26.5, y: 82, z: -45.5, yaw: 30.2}

@@ -1,9 +1,11 @@
-# Converted from Swofty-Developments/HypixelRecreation skywars/congo_config.json
-# map id: congo
+# Points measured in the world of the map.
 name: "Congo"
 family: SKYWARS
 teams: [12, 8]
-build-limit: 256
+build-limit: 100
+bounds:
+  min: {x: -883, y: 0, z: 521}
+  max: {x: -773, y: 255, z: 631}
 points:
   island.0.cage:
     - {x: -818.5, y: 54, z: 544.5, yaw: 16.7}

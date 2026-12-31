@@ -118,21 +118,19 @@ public final class WaitingBox {
         return build(w, x0, spawnY, z0);
     }
 
+    /** The room a map brings along has the same measures everywhere, whatever it is made of; all of it goes. */
+    private static int clear(Instance w, int x0, int spawnY, int z0) {
+        int cleared = 0;
+        for (int y = spawnY - 3; y <= spawnY + 6; y++)
+            for (int x = x0 - HALF_WIDTH; x <= x0 + HALF_WIDTH; x++)
+                for (int z = z0 - HALF_WIDTH; z <= z0 + HALF_WIDTH; z++)
+                    if (!w.getBlock(x, y, z).air()) { w.setBlock(x, y, z, Block.AIR); cleared++; }
+        return cleared;
+    }
+
     public static int hideAny(Instance w, int x0, int spawnY, int z0) {
         if (w == null) return 0;
-        int[] box = detect(w, x0, spawnY, z0);
-        int cleared = 0;
-        if (box != null) {
-            for (int y = box[1]; y <= box[4]; y++)
-                for (int x = box[0]; x <= box[3]; x++)
-                    for (int z = box[2]; z <= box[5]; z++) {
-                        if (isWaitingBlock(w.getBlock(x, y, z))) {
-                            w.setBlock(x, y, z, Block.AIR);
-                            cleared++;
-                        }
-                    }
-            return cleared;
-        }
+        if (hasNative(w, x0, spawnY, z0)) return clear(w, x0, spawnY, z0);
         return hide(w, x0, spawnY, z0);
     }
 

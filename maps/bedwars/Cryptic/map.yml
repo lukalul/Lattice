@@ -3,7 +3,6 @@ name: "Cryptic"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 70
-build-floor-estimated: true
 teams: [2]
 build-limit: 105
 bounds:
@@ -49,4 +48,4 @@ points:
   spectator:
     - {x: 2.5, y: 102, z: 0.5}
   waiting.lobby:
-    - {x: 2.5, y: 174, z: 0.5}
+    - {x: 2.5, y: 152, z: 0.5}

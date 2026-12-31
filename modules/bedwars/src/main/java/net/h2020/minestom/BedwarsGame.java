@@ -325,8 +325,11 @@ public final class BedwarsGame implements LatticeGame {
         return player != null && inv != null && enderChests.get(player) == inv;
     }
 
+    /** The modes with teams of three and four are played on maps of four islands and give more. */
+    private boolean bigTeams() { return arena.teamSpawns().size() <= 4; }
+
     private void buildMidGenerators() {
-        boolean big = teams.size() <= 4;
+        boolean big = bigTeams();
         for (double[] p : arena.map().pointsOf("gen.diamond")) {
             MidGenerator g = new MidGenerator(MidGenerator.Kind.DIAMOND, new Pos(p[0], p[1], p[2]), big);
             g.attach(arena.instance());
@@ -1120,7 +1123,7 @@ public final class BedwarsGame implements LatticeGame {
                 if (spawn == null) continue;
                 g = new double[]{spawn[0] + 3, spawn[1], spawn[2] + 3, 0};
             }
-            forges.add(new TeamForge(arena.instance(), team, new Pos(g[0], g[1], g[2]), speed, false));
+            forges.add(new TeamForge(arena.instance(), team, new Pos(g[0], g[1], g[2]), speed, bigTeams()));
         }
     }
 
@@ -1517,29 +1520,12 @@ public final class BedwarsGame implements LatticeGame {
                 && !isOut(p.getUuid()) && !respawning(p.getUuid());
     }
 
-    /**
-     * Drops follow HypixelRecreation's Bed Wars listener: tools cannot be dropped ("You cannot drop your tools!"),
-     * everything else (compass included) can; players who are not on the field (waiting lobby, ghost/spectator)
-     * cannot drop at all, matching the Bukkit GameListener guard.
-     */
+    /** Nobody parts with the starting sword, a pickaxe or an axe; and only who is in play drops anything at all. */
     @Override
     public String itemDropDenial(Player p, net.minestom.server.item.ItemStack stack) {
-        if (p == null) return "";
-        if (state != State.PLAYING || teamOf(p.getUuid()) == null
-                || isOut(p.getUuid()) || respawning(p.getUuid())) return "";
-        if (stack == null) return "";
-        net.minestom.server.item.Material m = stack.material();
-        if (m == net.minestom.server.item.Material.WOODEN_SWORD
-                || m == net.minestom.server.item.Material.WOODEN_PICKAXE
-                || m == net.minestom.server.item.Material.WOODEN_AXE
-                || m == net.minestom.server.item.Material.STONE_AXE
-                || m == net.minestom.server.item.Material.IRON_PICKAXE
-                || m == net.minestom.server.item.Material.IRON_AXE
-                || m == net.minestom.server.item.Material.DIAMOND_PICKAXE
-                || m == net.minestom.server.item.Material.DIAMOND_AXE) {
-            return "\u00a7cYou cannot drop your tools!";
-        }
-        return null;
+        if (stack == null || !canPickupItem(p)) return "";
+        String item = stack.material().key().value();
+        return item.equals("wooden_sword") || item.endsWith("_pickaxe") || item.endsWith("_axe") ? "\u00a7cYou cannot drop your tools!" : null;
     }
 
     /** TNT / fireball explosion restriction: only player-placed blocks, never beds or blast-proof blocks. */
@@ -2596,6 +2582,15 @@ public final class BedwarsGame implements LatticeGame {
                 return "\u00a7cYou can't place blocks there!";
         }
         double cx = x + 0.5, cz = z + 0.5;
+        List<double[]> zones = arena.map().pointsOf("nobuild");
+        if (!zones.isEmpty()) {
+            for (int i = 0; i + 1 < zones.size(); i += 2) {
+                double[] a = zones.get(i), b = zones.get(i + 1);
+                if (x >= a[0] && x <= b[0] && y >= a[1] && y <= b[1] && z >= a[2] && z <= b[2]) return "\u00a7cYou can't place blocks there!";
+            }
+            return null;
+        }
+        // nobody measured this map: a little room around everything that has to stay free
         for (double[] p : arena.map().pointsOf("gen.diamond"))
             if (inBox(p, cx, y, cz, 2.5, -1, 4)) return "\u00a7cYou can't place blocks there!";
         for (double[] p : arena.map().pointsOf("gen.emerald"))

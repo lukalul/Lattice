@@ -3,7 +3,6 @@ name: "Gingerbread"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 65
-build-floor-estimated: true
 teams: [4]
 build-limit: 107
 bounds:
@@ -78,4 +77,4 @@ points:
   spectator:
     - {x: 0.5, y: 98, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 125, z: 0.5}
+    - {x: 0.5, y: 103, z: 0.5}

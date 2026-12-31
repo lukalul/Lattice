@@ -3,7 +3,6 @@ name: "Terraced"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 63
-build-floor-estimated: true
 teams: [8]
 build-limit: 90
 bounds:
@@ -137,4 +136,4 @@ points:
   spectator:
     - {x: 0.5, y: 96, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 159, z: 0.5}
+    - {x: 0.5, y: 137, z: 0.5}

@@ -3,7 +3,6 @@ name: "Toy Factory"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 72
-build-floor-estimated: true
 teams: [4]
 build-limit: 96
 bounds:
@@ -79,4 +78,4 @@ points:
   spectator:
     - {x: 0.5, y: 105, z: 0.5}
   waiting.lobby:
-    - {x: 0.5, y: 180, z: 0.5}
+    - {x: 0.5, y: 158, z: 0.5}

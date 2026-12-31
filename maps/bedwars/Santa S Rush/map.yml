@@ -3,7 +3,6 @@ name: "Santa S Rush"
 family: BEDWARS
 generator-speed: Fast Iron
 build-floor: 62
-build-floor-estimated: true
 teams: [4]
 build-limit: 96
 bounds:
@@ -79,4 +78,4 @@ points:
   spectator:
     - {x: 0.5, y: 95, z: -0.5}
   waiting.lobby:
-    - {x: 0.5, y: 162, z: -0.5}
+    - {x: 0.5, y: 140, z: -0.5}
