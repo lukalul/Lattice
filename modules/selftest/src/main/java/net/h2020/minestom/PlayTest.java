@@ -308,6 +308,19 @@ final class PlayTest {
         return n;
     }
 
+    /** Whether an egg thrown level from here flies on for 16 blocks and may lay its way under itself. */
+    private static boolean freeWay(BedwarsGame g, Player p, Pos from) {
+        var world = p.getInstance();
+        if (!world.getBlock(from).air() || !world.getBlock(from.add(0, 1, 0)).air()) return false;
+        for (int far = 0; far <= 16; far++) {
+            Pos at = from.add(from.direction().mul(far)).add(0, 1.62, 0);
+            for (int down = 0; down <= 3; down++) if (!world.getBlock(at.add(0, -down, 0)).air()) return false;
+            if (far > 2) for (int down = 2; down <= 3; down++) if (g.placeDenial(p, new net.minestom.server.coordinate.BlockVec(at.blockX(), at.blockY() - down, at.blockZ()),
+                    net.minestom.server.instance.block.Block.WHITE_WOOL) != null) return false;
+        }
+        return true;
+    }
+
     /** The special items of the shop, each used with the packets of a 1.8 client. */
     private static void items() throws Exception {
         try (LegacyTestClient c = new LegacyTestClient("PlayOne")) {
@@ -384,29 +397,24 @@ final class PlayTest {
             check(world.getEntities().stream().anyMatch(e -> e.getEntityType() == net.minestom.server.entity.EntityType.SILVERFISH), "bedbug: crawls where the snowball lands");
 
             give(p, high, Material.EGG, 1);
-            int laid = 0;
+            // from a place where the egg has a free way over ground on which one may build: some bases lie under a roof
             float mid = (float) Math.toDegrees(Math.atan2(high.x(), -high.z()));
-            StringBuilder each = new StringBuilder();
-            int up = 0; // not out of a roof, nor under one
-            for (int step : new int[]{7, 8, 9, 10, 6, 5, 4, 3, 2, 1}) {
-                if (!world.getBlock(high.add(0, step, 0)).air() || !world.getBlock(high.add(0, step + 1, 0)).air() || !world.getBlock(high.add(0, step + 2, 0)).air()) continue;
-                up = step;
-                break;
+            Pos sky = null;
+            for (int out = 0; out <= 24 && sky == null; out += 4) for (int up = 0; up <= 10 && sky == null; up++) for (int turn = 0; turn < 6 && sky == null; turn++) {
+                Pos from = high.add(high.withView(mid, 0).direction().mul(out)).add(0, up, 0).withView(mid + turn * 60, 0);
+                if (freeWay(g, p, from)) sky = from;
             }
-            Pos sky = high.add(0, up, 0);
-            for (int i = 0; i < 6 && laid < 9; i++) {
-                float yaw = mid + i * 60;
-                // from above the houses of the base
+            check(sky != null, "bridge egg: a place to throw it from on " + g.gameMap());
+            if (sky != null) {
                 give(p, sky, Material.EGG, 1);
-                int before = around(world, high, 24, "wool");
-                c.moveTo(sky.x(), sky.y(), sky.z(), yaw, 0, true);
+                int before = around(world, sky, 24, "wool");
+                c.moveTo(sky.x(), sky.y(), sky.z(), sky.yaw(), 0, true);
                 c.use();
                 Thread.sleep(2400);
-                laid = around(world, high, 24, "wool") - before;
-                each.append(' ').append(laid);
+                int laid = around(world, sky, 24, "wool") - before;
                 check(p.getInventory().getItemStack(1).isAir(), "bridge egg: used up");
+                check(laid > 8, "bridge egg: " + laid + " blocks behind it on " + g.gameMap());
             }
-            check(laid > 8, "bridge egg: blocks behind it, from the middle round:" + each + " on " + g.gameMap());
             // over nothing: a way to walk on
             var empty = onTick(() -> MinecraftServer.getInstanceManager().createInstanceContainer());
             for (int cx = -2; cx <= 2; cx++) for (int cz = -2; cz <= 4; cz++) empty.loadChunk(cx, cz).join();
