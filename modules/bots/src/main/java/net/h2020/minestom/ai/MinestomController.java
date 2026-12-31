@@ -205,6 +205,21 @@ public final class MinestomController implements BotController {
         // Route through the server's attack event so Polyp owns melee damage/knockback and the game modules see it.
         try { MinecraftServer.getGlobalEventHandler().call(
                 new net.minestom.server.event.entity.EntityAttackEvent(mp, victim)); } catch (Throwable ignored) { }
+        if (sprint) slowed();
+    }
+
+    /**
+     * A 1.8 client that clicks somebody while sprinting loses four tenths of its own speed, whether the hit counts or
+     * not. In a chase that costs a step; in the air after a hit it shortens the flight, which is why players click on.
+     */
+    private void slowed() {
+        moveVx *= 0.6;
+        moveVz *= 0.6;
+        Vec now = mp.getVelocity(), slower = now.mul(0.6, 1, 0.6);
+        // knockback that is not taken in yet must still be seen as somebody else's
+        boolean own = sameVelocity(now, lastWrittenVelocity);
+        mp.setVelocity(slower);
+        if (own) lastWrittenVelocity = slower;
     }
 
     @Override public void setLeftHeld(boolean held, double cps) { this.leftHeld = held; this.cps = Math.max(1, cps); }
