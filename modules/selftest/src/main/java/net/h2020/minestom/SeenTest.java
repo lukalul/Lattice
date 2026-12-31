@@ -159,7 +159,8 @@ final class SeenTest {
         Thread.sleep(300);
         c.click(10, 0, 0);
         await(() -> g.trackedTeam(p.getUuid()) != null, 3);
-        check(enemy.equals(g.trackedTeam(p.getUuid())) && Shop.count(p.getInventory(), net.minestom.server.item.Material.EMERALD) == 1, "tracker for two emeralds: " + g.trackedTeam(p.getUuid()));
+        String tracked = g.trackedTeam(p.getUuid()); // the first in the list: the other player or a bot
+        check(tracked != null && !tracked.equals(g.teamOf(p.getUuid())) && !g.teamIds(tracked).isEmpty() && Shop.count(p.getInventory(), net.minestom.server.item.Material.EMERALD) == 1, "tracker for two emeralds: " + g.trackedTeam(p.getUuid()));
 
         // two equal stacks on the ground join at once and are gone after five minutes; a sword stays in the hand
         c.closeWindow();
