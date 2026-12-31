@@ -42,6 +42,73 @@ public final class LegacyTestClient implements AutoCloseable {
         public boolean skin;
     }
 
+    /**
+     * Anything with a place, kept with what decides whether a 1.8 client draws it: an entity belongs to the chunk
+     * object it was put in. One whose chunk is dropped waits until the chunk is there again; one whose chunk is sent
+     * a second time over the first is not drawn any more until it moves to another section or is spawned anew.
+     */
+    public static final class Thing {
+        public final int id, kind;
+        public volatile double x, y, z;
+        public volatile String label = "";
+        public volatile boolean labelShown, lost, settled;
+        public volatile int head = -1, yaw;
+
+        Thing(int id, int kind) { this.id = id; this.kind = kind; }
+
+        public boolean drawn() { return settled && !lost; }
+        long chunk() { return key((int) Math.floor(x / 16), (int) Math.floor(z / 16)); }
+    }
+
+    private static long key(int cx, int cz) { return (long) cx << 32 | cz & 0xFFFFFFFFL; }
+
+    /** {@code kind} -1 is a player, otherwise the number of the mob or thing. */
+    public final Map<Integer, Thing> things = new ConcurrentHashMap<>();
+    private final java.util.Set<Long> chunks = ConcurrentHashMap.newKeySet();
+    private int dimension;
+    /** Hurt animations by entity id, from the entity status and from the animation packet. */
+    public final Map<Integer, Integer> hurt = new ConcurrentHashMap<>();
+    /** Teams whose members' names are not shown. */
+    public final java.util.Set<String> nameless = ConcurrentHashMap.newKeySet();
+
+    private Thing thing(int id, int kind, ViaClientProbe.Cursor c) throws IOException {
+        Thing t = new Thing(id, kind);
+        t.x = c.readInt() / 32.0; t.y = c.readInt() / 32.0; t.z = c.readInt() / 32.0;
+        t.settled = chunks.contains(t.chunk());
+        things.put(id, t);
+        return t;
+    }
+
+    private void place(int id, double x, double y, double z) {
+        Thing t = things.get(id);
+        if (t == null) return;
+        long chunk = t.chunk();
+        int section = (int) Math.floor(t.y / 16);
+        t.x = x; t.y = y; t.z = z;
+        if (chunk == t.chunk() && section == (int) Math.floor(y / 16)) return;
+        t.lost = false;
+        t.settled = chunks.contains(t.chunk());
+    }
+
+    /** Chunks sent over one that was there. */
+    public volatile int doubled;
+
+    private void chunk(long at, boolean there) {
+        boolean again = there && chunks.contains(at);
+        if (again) doubled++;
+        for (Thing t : things.values()) if (t.chunk() == at) {
+            if (again && t.settled) t.lost = true;
+            t.settled = there;
+        }
+        if (there) chunks.add(at); else chunks.remove(at);
+    }
+
+    private void label(Thing t, Seen from) {
+        if (t == null) return;
+        if (!from.label.isEmpty()) t.label = from.label;
+        t.labelShown |= from.labelShown;
+    }
+
     public final Map<Integer, Seen> players = new ConcurrentHashMap<>();
     public final Map<String, Totals> totals = new ConcurrentHashMap<>();
     public final Map<Integer, String> mobLabels = new ConcurrentHashMap<>();
@@ -49,6 +116,22 @@ public final class LegacyTestClient implements AutoCloseable {
     /** Name tag text by player name, from the scoreboard teams: prefix, suffix. */
     public final Map<String, String[]> tags = new ConcurrentHashMap<>();
     public final Map<String, Integer> sounds = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, Integer>> scores = new ConcurrentHashMap<>();
+    private final Map<String, String> boardTitles = new ConcurrentHashMap<>();
+    private volatile String sidebar = "";
+
+    /** The sidebar as it is drawn, the title first, then from the highest score down. */
+    public java.util.List<String> sidebar() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        Map<String, Integer> lines = scores.get(sidebar);
+        if (lines == null) return out;
+        out.add(boardTitles.getOrDefault(sidebar, ""));
+        lines.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).forEach(e -> {
+            String[] tag = tags.get(e.getKey());
+            out.add(tag == null ? e.getKey() : tag[0] + e.getKey() + tag[1]);
+        });
+        return out;
+    }
     /** {@code malformed}: fields the real client would drop the connection over. */
     public volatile int unknownSpawns, blockChanges, objects, cracks, particles, malformed;
     public volatile double x, y, z;
@@ -86,7 +169,7 @@ public final class LegacyTestClient implements AutoCloseable {
         String host = s.loopbackHost();
         int port = s.bindPort();
         sock.connect(new InetSocketAddress(host, port), 5000);
-        sock.setSoTimeout(1500);
+        sock.setSoTimeout(8000); // a server that has just started takes its time
         out = sock.getOutputStream();
         in = new DataInputStream(sock.getInputStream());
         ViaClientProbe.handshake(out, 47, host, port, 2);
@@ -105,6 +188,7 @@ public final class LegacyTestClient implements AutoCloseable {
                 throw new IOException("login refused, packet " + p.id);
             }
         }
+        sock.setSoTimeout(1500);
         String to = System.getProperty("lattice.play.dump");
         if (to != null) dump = new DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(to + "/" + username + ".packets", true)));
         Thread.ofVirtual().name("legacy-test-client").start(this::readLoop);
@@ -142,10 +226,23 @@ public final class LegacyTestClient implements AutoCloseable {
                 ViaClientProbe.send(out, cs.toByteArray(), compressed, threshold);
                 self = c.readInt();
                 gameMode = c.readUnsignedByte() & 7;
+                dimension = c.readByte();
             }
             case 0x02 -> { String line = c.readString(); if (c.readByte() != 2) chat.add(line); }
             case 0x06 -> { health = c.readFloat(); food = c.readVarInt(); }
-            case 0x07 -> { c.readInt(); c.readByte(); gameMode = c.readUnsignedByte() & 7; respawns++; players.clear(); effects.clear(); }
+            case 0x07 -> {
+                int to = c.readInt();
+                if (to != dimension) { things.clear(); chunks.clear(); players.clear(); }
+                dimension = to;
+                c.readByte(); gameMode = c.readUnsignedByte() & 7; respawns++; effects.clear();
+            }
+            case 0x1A -> { int id = c.readInt(); if (c.readByte() == 2) hurt.merge(id, 1, Integer::sum); }
+            case 0x21 -> {
+                long at = key(c.readInt(), c.readInt());
+                boolean whole = c.readBoolean();
+                c.readUnsignedShort();
+                if (whole) chunk(at, c.readVarInt() > 0);
+            }
             case 0x2B -> { if (c.readUnsignedByte() == 3) gameMode = (int) c.readFloat(); }
             case 0x2D -> { windowId = c.readUnsignedByte(); c.readString(); windowTitle = c.readString(); window.clear(); }
             case 0x2E -> { windowId = 0; windowTitle = ""; }
@@ -169,9 +266,11 @@ public final class LegacyTestClient implements AutoCloseable {
             case 0x39 -> abilities = c.readUnsignedByte();
             case 0x45 -> { if (c.readVarInt() == 0) title = c.readString(); }
             case 0x04 -> {
-                Seen e = players.get(c.readVarInt());
+                int of = c.readVarInt();
+                Seen e = players.get(of);
                 int slot = c.readUnsignedShort();
                 int item = (short) c.readUnsignedShort();
+                if (slot == 4 && things.get(of) != null) things.get(of).head = item;
                 if (item >= 0) {
                     c.readByte();
                     c.readUnsignedShort();
@@ -198,8 +297,10 @@ public final class LegacyTestClient implements AutoCloseable {
                 ViaClientProbe.send(out, pos.toByteArray(), compressed, threshold);
             }
             case 0x0B -> {
-                Seen e = players.get(c.readVarInt());
+                int of = c.readVarInt();
+                Seen e = players.get(of);
                 int kind = c.readUnsignedByte();
+                if (kind == 1) hurt.merge(of, 1, Integer::sum);
                 if (e == null) return;
                 if (kind == 0) { e.swings++; totals.get(e.name).swings++; }
                 if (kind == 1) { e.hurts++; totals.get(e.name).hurts++; }
@@ -210,7 +311,8 @@ public final class LegacyTestClient implements AutoCloseable {
                 String[] profile = tab.get(uuid);
                 if (profile == null) { unknownSpawns++; return; }
                 Seen e = new Seen(id, profile[0], profile[1] != null);
-                at(e, c.readInt() / 32.0, c.readInt() / 32.0, c.readInt() / 32.0);
+                Thing t0 = thing(id, -1, c);
+                at(e, t0.x, t0.y, t0.z);
                 e.yaw = c.readByte(); e.pitch = c.readByte();
                 int held = c.readUnsignedShort();
                 e.worn[0] = held;
@@ -220,19 +322,32 @@ public final class LegacyTestClient implements AutoCloseable {
                 t.skin |= e.skin;
                 meta(e, c);
             }
-            case 0x0E -> objects++;
+            case 0x0E -> { objects++; thing(c.readVarInt(), c.readByte(), c); }
+            case 0x0F -> {
+                int id = c.readVarInt();
+                Thing t = thing(id, c.readUnsignedByte(), c);
+                c.readBytes(9);
+                Seen other = new Seen(id, "", false);
+                meta(other, c);
+                label(t, other);
+            }
             case 0x13 -> {
                 for (int n = c.readVarInt(); n > 0; n--) {
                     int id = c.readVarInt();
                     Seen e = players.remove(id);
                     mobLabels.remove(id);
+                    things.remove(id);
                     if (e != null) totals.get(e.name).despawns++;
                 }
             }
             case 0x15, 0x17 -> {
-                Seen e = players.get(c.readVarInt());
+                int of = c.readVarInt();
+                Seen e = players.get(of);
+                double dx = c.readByte() / 32.0, dy = c.readByte() / 32.0, dz = c.readByte() / 32.0;
+                Thing t = things.get(of);
+                if (t != null) place(of, t.x + dx, t.y + dy, t.z + dz);
                 if (e == null) return;
-                at(e, e.x + c.readByte() / 32.0, e.y + c.readByte() / 32.0, e.z + c.readByte() / 32.0);
+                at(e, e.x + dx, e.y + dy, e.z + dz);
                 if (p.id == 0x17) { e.yaw = c.readByte(); e.pitch = c.readByte(); }
                 moved(e);
             }
@@ -242,10 +357,15 @@ public final class LegacyTestClient implements AutoCloseable {
             }
             case 0x12 -> { if (c.readVarInt() == self) push((short) c.readUnsignedShort() / 8000.0, (short) c.readUnsignedShort() / 8000.0, (short) c.readUnsignedShort() / 8000.0); }
             case 0x18 -> {
-                Seen e = players.get(c.readVarInt());
+                int of = c.readVarInt();
+                Seen e = players.get(of);
+                double tx = c.readInt() / 32.0, ty = c.readInt() / 32.0, tz = c.readInt() / 32.0;
+                place(of, tx, ty, tz);
+                int turn = c.readByte();
+                if (things.get(of) != null) things.get(of).yaw = turn;
                 if (e == null) return;
-                at(e, c.readInt() / 32.0, c.readInt() / 32.0, c.readInt() / 32.0);
-                e.yaw = c.readByte(); e.pitch = c.readByte();
+                at(e, tx, ty, tz);
+                e.yaw = turn; e.pitch = c.readByte();
                 moved(e);
             }
             case 0x19 -> {
@@ -260,6 +380,7 @@ public final class LegacyTestClient implements AutoCloseable {
                     Seen other = new Seen(id, "", false);
                     meta(other, c);
                     if (other.labelShown) mobLabels.put(id, other.label);
+                    label(things.get(id), other);
                 }
             }
             case 0x1D, 0x1E -> {
@@ -299,6 +420,21 @@ public final class LegacyTestClient implements AutoCloseable {
             }
             case 0x29 -> sounds.merge(c.readString(), 1, Integer::sum);
             case 0x2A -> particles++;
+            case 0x3B -> {
+                String name = c.readString();
+                int mode = c.readByte();
+                if (mode == 1) { scores.remove(name); return; }
+                boardTitles.put(name, c.readString());
+                scores.computeIfAbsent(name, k -> new ConcurrentHashMap<>());
+            }
+            case 0x3C -> {
+                String line = c.readString();
+                int mode = c.readByte();
+                String of = c.readString();
+                if (mode == 1) scores.values().forEach(m -> m.remove(line));
+                else scores.computeIfAbsent(of, k -> new ConcurrentHashMap<>()).put(line, c.readVarInt());
+            }
+            case 0x3D -> { if (c.readByte() == 1) sidebar = c.readString(); }
             case 0x38 -> tabList(c);
             case 0x3E -> team(c);
             case 0x40 -> closedBy = "kicked: " + c.readString();
@@ -347,15 +483,29 @@ public final class LegacyTestClient implements AutoCloseable {
         }
     }
 
+    /** Prefix and suffix of every team, with members or without. */
+    private final Map<String, String[]> teamLooks = new ConcurrentHashMap<>();
+
     private void team(ViaClientProbe.Cursor c) throws IOException {
         String team = c.readString();
         int action = c.readByte();
+        if (action == 1) { teamLooks.remove(team); tags.values().removeIf(tag -> tag[2].equals(team)); return; }
+        if (action == 3 || action == 4) {
+            String[] as = teamLooks.get(team);
+            for (int n = c.readVarInt(); n > 0; n--) {
+                String who = c.readString();
+                if (action == 3) tags.put(who, as == null ? new String[]{"", "", team} : new String[]{as[0], as[1], team});
+                else tags.remove(who);
+            }
+            return;
+        }
         if (action != 0 && action != 2) return;
         String shown = c.readString(), prefix = c.readString(), suffix = c.readString();
         if (team.length() > 16 || shown.length() > 32 || prefix.length() > 16 || suffix.length() > 16) malformed++;
         c.readByte();
-        c.readString();
+        if (c.readString().equals("never")) nameless.add(team); else nameless.remove(team);
         c.readByte();
+        teamLooks.put(team, new String[]{prefix, suffix});
         if (action == 2) {
             for (String[] tag : tags.values()) if (tag[2].equals(team)) { tag[0] = prefix; tag[1] = suffix; }
             return;

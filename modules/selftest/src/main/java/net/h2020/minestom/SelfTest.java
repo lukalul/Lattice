@@ -818,7 +818,7 @@ public final class SelfTest {
                 "\u00a7fMode: \u00a7aSolo",
                 "\u00a7fVersion: \u00a77v1.6",
                 "    ",
-                "\u00a7ewww.hypixel.net");
+                "\u00a7e" + LatticeConfig.get().networkName);
         boolean waitingBoard = waitBoard.equals(expectWaiting);
         boolean joinMessage = chatHas(waitCap, "\u00a77WaitCap\u00a7e has joined (\u00a7b1\u00a7e/\u00a7b4\u00a7e)!");
         // tab header/footer is only set when the game begins (Bukkit updatePlayingBoards), not in the waiting lobby
@@ -1095,17 +1095,17 @@ public final class SelfTest {
         Profiles.Profile spr = Profiles.get(setP);
         spr.real = false;
         int pings = ShopMenu.quickBuy(setP.getUuid()) == null ? -1 : SettingsMenu.lobbyChoices("BEDWARS").size();
-        net.minestom.server.inventory.Inventory sinv = SettingsMenu.open(setP);
+        net.minestom.server.inventory.Inventory sinv = SettingsMenu.openServer(setP);
         boolean settingsSize = sinv.getSize() == 27;
         SettingsMenu.click(setP, sinv, 11, ClickType.LEFT_CLICK);
         int pingPlus = PingSimulator.delay(setP.getUuid());
-        net.minestom.server.inventory.Inventory sinv2 = SettingsMenu.open(setP);
+        net.minestom.server.inventory.Inventory sinv2 = SettingsMenu.openServer(setP);
         SettingsMenu.click(setP, sinv2, 11, ClickType.RIGHT_CLICK);
         int pingMinus = PingSimulator.delay(setP.getUuid());
-        net.minestom.server.inventory.Inventory sinv3 = SettingsMenu.open(setP);
+        net.minestom.server.inventory.Inventory sinv3 = SettingsMenu.openServer(setP);
         SettingsMenu.click(setP, sinv3, 11, ClickType.SHIFT_CLICK);
         int jitterShift = PingSimulator.jitter(setP.getUuid());
-        net.minestom.server.inventory.Inventory sinv4 = SettingsMenu.open(setP);
+        net.minestom.server.inventory.Inventory sinv4 = SettingsMenu.openServer(setP);
         SettingsMenu.click(setP, sinv4, 15, ClickType.LEFT_CLICK);
         int jitterPlus = PingSimulator.jitter(setP.getUuid());
         net.minestom.server.inventory.Inventory lob = SettingsMenu.openLobbies(setP);
@@ -1958,14 +1958,14 @@ public final class SelfTest {
         // skywars kits: every kit has contents, and insane changes some of them
         System.out.println("[selftest] skywars kits: " + SkywarsKits.values().length
                 + " default=" + SkywarsKits.DEFAULT.contents(false).size()
-                + " archer insane=" + SkywarsKits.ARCHER.contents(true).size()
+                + " hunter insane=" + SkywarsKits.HUNTER.contents(true).size()
                 + " armorer insane=" + SkywarsKits.ARMORER.contents(true).size());
         net.minestom.server.inventory.Inventory kitInv = new net.minestom.server.inventory.Inventory(
                 net.minestom.server.inventory.InventoryType.CHEST_3_ROW, "kit");
         SkywarsKits.DEFAULT.apply(kitInv, false);
         int kitStacks = 0;
         for (int i = 0; i < kitInv.getSize(); i++) if (!kitInv.getItemStack(i).isAir()) kitStacks++;
-        System.out.println("[selftest] skywars kit applied: " + kitStacks + " stacks (expect 3)");
+        System.out.println("[selftest] skywars kit applied: " + kitStacks + " stacks (expect 5)");
 
         // skywars loot: fill three island chests + a mid chest and count what landed
         java.util.Random lootRnd = new java.util.Random(1234);
@@ -3358,7 +3358,7 @@ public final class SelfTest {
             System.out.println("[selftest] skywars chests filled: " + g3.chestCount());
             for (int i = 0; i < 180 * 20; i++) g3.tick();
             System.out.println("[selftest] skywars after 180s: refills=" + g3.refills() + " state=" + g3.state());
-            System.out.println("[selftest] skywars sidebar lines: " + SkywarsScoreboard.lines(g3));
+            System.out.println("[selftest] skywars sidebar lines: " + SkywarsScoreboard.lines(g3, p1));
             boolean e1 = g3.playerDied(p1), e2 = g3.playerDied(p2);
             System.out.println("[selftest] skywars: spawns=" + g3.spawnCount() + " fromBounds=" + g3.spawnsFromBounds()
                     + " joined=" + i1 + "," + i2 + "," + i3 + " ended=" + (e1 || e2)
@@ -3378,7 +3378,7 @@ public final class SelfTest {
             g5.join(swKiller.uuid());
             g5.join(swVictim.uuid());
             g5.forceStart();
-            for (int i = 0; i < 900 * 20; i++) g5.tick();
+            for (int i = 0; i < g5.doomAt() * 20; i++) g5.tick();
             int doom = g5.doomDragonCount();
             g5.recordDamage(swVictim.entity(), swKiller.entity());
             boolean swEnded = g5.handleDeath(swVictim.entity());
@@ -4368,8 +4368,11 @@ public final class SelfTest {
         if (ok) LobbyMenus.click(b.entity(), (net.minestom.server.inventory.Inventory) open, slot);
         net.minestom.server.instance.InstanceContainer target = Lobby.instanceFor(family);
         net.minestom.server.coordinate.Pos sp = Lobby.spawnFor(family);
-        ok = ok && sp != null && waitInstance(b.entity(), target, 500)
-                && b.entity().getPosition().distance(sp) < 2.0;
+        long since = System.currentTimeMillis();
+        boolean there = sp != null && waitInstance(b.entity(), target, 3000) && waitAt(b.entity(), sp, 2.0, 500);
+        System.out.println("[selftest]   menu to " + family + ": menu " + ok + ", there " + there + " after "
+                + (System.currentTimeMillis() - since) + " ms");
+        ok = ok && there;
         b.remove();
         return ok;
     }

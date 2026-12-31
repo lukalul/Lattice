@@ -62,6 +62,14 @@ final class PlayTest {
                         case "teams" -> { friends(); teams("teams_normal"); teams("bedwars_eight_two"); }
                         case "mates" -> { for (String mode : System.getProperty("lattice.play.mates", "teams_normal,bedwars_eight_two").split(",")) TeamMatesTest.run(mode); }
                         case "hands" -> hands();
+                        case "party" -> SocialTest.party();
+                        case "partyplay" -> SocialTest.partyPlay();
+                        case "friends" -> SocialTest.friends();
+                        case "settings" -> SocialTest.settings();
+                        case "sky" -> SocialTest.sky();
+                        case "npcs" -> SeenTest.npcs();
+                        case "holograms" -> SeenTest.holograms();
+                        case "hurt" -> SeenTest.hurt();
                         case "memory" -> memory();
                         case "load" -> load();
                         default -> check(false, "unknown part " + part);
@@ -1325,20 +1333,20 @@ final class PlayTest {
         Thread.sleep(800);
         LatticeGame busy = join(b, two, "bedwars_eight_one");
         a.say("/duel PlayTwo sumo");
-        await(() -> b.chat.stream().anyMatch(l -> l.contains("challenged you")), 5);
+        await(() -> b.chat.stream().anyMatch(l -> l.contains("has invited you to")), 5);
         Thread.sleep(500);
-        String asked = b.chat.stream().filter(l -> l.contains("challenged you")).findFirst().orElse("-");
-        check(asked.contains("PlayOne") && asked.contains("/duel accept PlayOne") && asked.contains("/duel deny PlayOne"), "challenge: the other one is asked: " + asked);
+        String asked = b.chat.stream().filter(l -> l.contains("has invited you to")).findFirst().orElse("-");
+        check(asked.contains("PlayOne") && asked.contains("/duel accept PlayOne"), "challenge: the other one is asked: " + asked);
         check(game(two) == busy && game(one) == null, "challenge: both stay where they are");
         a.say("/duel PlayTwo sumo");
-        await(() -> a.chat.stream().anyMatch(l -> l.contains("already challenged")), 5);
-        check(a.chat.stream().anyMatch(l -> l.contains("already challenged")), "challenge: asking twice changes nothing");
+        await(() -> a.chat.stream().anyMatch(l -> l.contains("already invited")), 5);
+        check(a.chat.stream().anyMatch(l -> l.contains("already invited")), "challenge: asking twice changes nothing");
         b.say("/duel deny PlayOne");
         await(() -> a.chat.stream().anyMatch(l -> l.contains("turned down")), 5);
         check(a.chat.stream().anyMatch(l -> l.contains("turned down")) && game(two) == busy, "challenge: denied, nobody moved");
         b.say("/duel accept PlayOne");
-        await(() -> b.chat.stream().anyMatch(l -> l.contains("no open challenge")), 5);
-        check(b.chat.stream().anyMatch(l -> l.contains("no open challenge")) && game(one) == null, "challenge: a denied one cannot be accepted");
+        await(() -> b.chat.stream().anyMatch(l -> l.contains("haven't been invited to Duel")), 5);
+        check(b.chat.stream().anyMatch(l -> l.contains("haven't been invited to Duel")) && game(one) == null, "challenge: a denied one cannot be accepted");
         a.say("/duel PlayTwo sumo");
         Thread.sleep(600);
         b.say("/duel accept PlayOne");

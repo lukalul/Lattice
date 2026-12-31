@@ -135,7 +135,7 @@ final class BatchTwoSelfTest {
             boolean duelsEvents = kills.get() >= 1 && states.get() >= 2;
             System.out.println("[selftest] duels flow: countdown=" + countdown + " playing=" + playing
                     + " ended=" + ended + " state=" + classic.state() + " winner=" + d2.equals(classic.winner())
-                    + " summary=" + (summary.contains("Duels") && summary.contains("Winner"))
+                    + " summary=" + (summary.contains("Duel ") && summary.contains("WINNER!"))
                     + " events=" + duelsEvents + " (expect all true, ENDING)");
 
             // boxing hits action bar path + mercy ending
