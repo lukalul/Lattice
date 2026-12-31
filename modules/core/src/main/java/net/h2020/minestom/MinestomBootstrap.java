@@ -553,15 +553,16 @@ public final class MinestomBootstrap {
         }
         System.out.println("[lattice] Minestom server listening on " + bind + ":" + port);
 
-        // self-hosted nicety: shut the server down after 10 minutes with nobody online
+        // self-hosted nicety: shut the server down after a while with nobody online; 0 keeps it up
+        final long idleMinutes = Long.getLong("lattice.idle-minutes", 10L);
         final long[] idleSince = { System.currentTimeMillis() };
         MinecraftServer.getSchedulerManager().buildTask(() -> {
             if (MinecraftServerPlayers.realOnline() > 0) {
                 idleSince[0] = System.currentTimeMillis();
                 return;
             }
-            if (System.currentTimeMillis() - idleSince[0] >= 10L * 60L * 1000L && !MinecraftServer.isStopping()) {
-                System.out.println("[lattice] no players for 10 minutes, shutting down");
+            if (idleMinutes > 0 && System.currentTimeMillis() - idleSince[0] >= idleMinutes * 60L * 1000L && !MinecraftServer.isStopping()) {
+                System.out.println("[lattice] no players for " + idleMinutes + " minutes, shutting down");
                 MinecraftServer.stopCleanly();
             }
         }).delay(net.minestom.server.timer.TaskSchedule.seconds(15))

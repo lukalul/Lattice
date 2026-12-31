@@ -133,6 +133,6 @@ public final class HypixelFormat {
         return " ".repeat(Math.max(0, (154 - px / 2) / 4)) + msg;
     }
 
-    /** The green frame around a game's first and last words. */
-    public static final String BAR = "\u00a7a\u00a7l" + "\u25ac".repeat(80);
+    /** The green frame around a game's first and last words: as wide as the chat, one more and it goes on in the next line. */
+    public static final String BAR = "\u00a7a\u00a7l" + "\u25ac".repeat(64);
 }

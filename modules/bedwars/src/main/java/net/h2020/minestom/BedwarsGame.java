@@ -2232,7 +2232,7 @@ public final class BedwarsGame implements LatticeGame {
     }
 
     private void sendStartMessage() {
-        String bar = "\u00a7a\u00a7l" + "\u25ac".repeat(80);
+        String bar = HypixelFormat.BAR;
         String[] lines = {
                 bar,
                 center("\u00a7f\u00a7lBed Wars"),
@@ -2509,7 +2509,7 @@ public final class BedwarsGame implements LatticeGame {
 
     private void sendEndSummary() {
         java.util.List<String> lines = new java.util.ArrayList<String>();
-        String bar = "\u00a7a\u00a7l" + "\u25ac".repeat(80);
+        String bar = HypixelFormat.BAR;
         lines.add(bar);
         lines.add(center("\u00a7f\u00a7lBed Wars"));
         lines.add("");
