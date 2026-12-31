@@ -387,8 +387,12 @@ final class PlayTest {
             int laid = 0;
             float mid = (float) Math.toDegrees(Math.atan2(high.x(), -high.z()));
             StringBuilder each = new StringBuilder();
-            int up = 7; // not out of a roof
-            while (up > 0 && !(world.getBlock(high.add(0, up, 0)).air() && world.getBlock(high.add(0, up + 1, 0)).air() && world.getBlock(high.add(0, up + 2, 0)).air())) up--;
+            int up = 0; // not out of a roof, nor under one
+            for (int step : new int[]{7, 8, 9, 10, 6, 5, 4, 3, 2, 1}) {
+                if (!world.getBlock(high.add(0, step, 0)).air() || !world.getBlock(high.add(0, step + 1, 0)).air() || !world.getBlock(high.add(0, step + 2, 0)).air()) continue;
+                up = step;
+                break;
+            }
             Pos sky = high.add(0, up, 0);
             for (int i = 0; i < 6 && laid < 9; i++) {
                 float yaw = mid + i * 60;
@@ -716,6 +720,7 @@ final class PlayTest {
     /** Every kind of click on every slot of a menu: without money nothing may come out of it, and nothing of one's own go in. */
     private static void clickAll(LegacyTestClient c, Player p, String name, Runnable open, int size) throws Exception {
         String before = carried(p);
+        boolean lobby = Lobby.isInLobby(p);
         int[][] ways = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0, 2}, {4, 2}, {0, 4}, {1, 4}, {0, 6}, {2, 3}};
         int wrong = 0;
         for (int[] way : ways) {
@@ -732,6 +737,11 @@ final class PlayTest {
             Thread.sleep(150);
             onTick(() -> { p.closeInventory(); return null; });
             Thread.sleep(150);
+            if (lobby && !Lobby.isInLobby(p)) { // the click found a game, which gives a kit
+                c.say("/lobby");
+                await(() -> Lobby.isInLobby(p), 5);
+                Thread.sleep(500);
+            }
             String after = carried(p);
             if (!after.equals(before) && wrong++ < 4) System.out.println("[play]   " + name + ", button " + way[0] + " mode " + way[1] + ": " + before + " -> " + after);
         }

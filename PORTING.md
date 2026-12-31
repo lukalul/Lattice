@@ -211,15 +211,13 @@ the Minestom port, split into Gradle modules mirroring `main`'s layout, plus thi
 
 ### Verified so far
 
-- **Forge loop, all three categories**, ticked deterministically over 800 ticks: Slow (Airshow) 20 ingots a forge,
-  Medium (bedwars/Lighthouse) 52, Fast (Hollow) 120 — i.e. 800/40×1, 800/30×2, 800/20×3 exactly.
+- **Forge loop**: the measured times, see the generators below.
 - **Scheduler**: the task ticked 20 times in one second on the server clock.
 - **Arena spawns**: Airshow's 8 team spawns come straight from its map.yml and produce 8 forges.
 - **Map keying**: Lighthouse resolves to `BEDWARS/Lighthouse` (Medium Iron, 8 teams) rather than being shadowed by
   the Duels map of the same name.
 - **Phases**: three test joins landed on aqua, blue and gray (emptiest team each time), the countdown of 300 ticks
-  ran down to PLAYING exactly on tick 300, and the following 300 playing ticks produced 20 ingots a forge
-  (300/30×2) — the forges only tick while a game is playing.
+  ran down to PLAYING exactly on tick 300 — the forges only tick while a game is playing.
 - **Lobby NPCs**: 2 portals spawn at the hub's own points (bedwars, skywars); a click opens the mode menu (27 slots,
   5 BedWars modes mapped, first `bedwars_duel`) and a pick starts a game.
 - **Lobby**: the hub loads 425 sections around spawn, 1.19M blocks; the spawn stands on smooth_stone_slab.
@@ -256,7 +254,7 @@ the Minestom port, split into Gradle modules mirroring `main`'s layout, plus thi
 - **Tool tiers**: Golden Pickaxe carries Efficiency 3 and Sharpness 2 (its own + the team's).
 - **Bed Wars spawn kit**: wooden sword, leather chestplate with Protection 2 from the team's Reinforced Armor tier.
 - **Bed Wars upgrades**: two Reinforced Armor tiers → level 2, next cost 8 (small pricing); Forge tier 1 cuts the
-  forge interval 30.0 → 20.0 ticks.
+  iron interval 51 → 36 ticks.
 - **Duels kit**: classic gives an iron sword in slot 0, rod in 1, iron helmet worn; all 8 kits apply
   (stacks: classic 8, sumo 0, boxing 2, nodebuff 10, combo 9, uhc 15, op 12, bow 7). `forceStart` hands the kit
   to both players.
@@ -360,8 +358,7 @@ the Minestom port, split into Gradle modules mirroring `main`'s layout, plus thi
 - **Fireball deflect**: front and diag points in the cone true, behind and 5 blocks false.
 - **Fireball speed**: direction (3,4,0) -> 0.806, 1.075, speed 1.344 blocks/tick.
 - **Explosion knockback**: a point 2,0.6 from centre in a 4.5 radius gets 0.693/0.719; 5 blocks out is null.
-- **Emerald forge**: a level-3 forge (Molten Forge) ticked 2000 times drops 1 emerald (every 60 iron intervals,
-  not multiplied by the forge multiplier - the Bukkit rule).
+- **Emerald forge**: a level-3 forge (Molten Forge) ticked 2000 times drops 1 emerald (every 1300 ticks).
 - **Leave**: `/lattice leave` exists; a duels leave gives the opponent the duel and frees the slot
   (winnerIsOpponent=true, slot0=null).
 - **Buckets**: a water/lava bucket use in a game fills the face's neighbour block (Block.fromKey) and leaves an

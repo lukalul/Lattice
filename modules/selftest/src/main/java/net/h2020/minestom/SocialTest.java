@@ -548,7 +548,8 @@ final class SocialTest {
             check(tag != null && tag[2].startsWith("lb_") && tag[0].contains("MVP"), "name tag in the lobby: " + (tag == null ? "none" : String.join("|", tag)));
             flip(a, 29, "Lobby Settings", 9, false);
             await(() -> !a.c.players.containsKey(b.p.getEntityId()), 3);
-            check(!a.c.players.containsKey(b.p.getEntityId()), "players hidden: gone from the client");
+            check(!a.c.players.containsKey(b.p.getEntityId()), "players hidden: gone from the client, for the server " + (b.p.isViewer(a.p) ? "seen" : "not seen") + ", setting " + LobbyVisibility.isHidden(a.p.getUuid())
+                    + ", worlds " + Lobby.familyOf(a.p.getInstance()) + " " + (a.p.getInstance() == b.p.getInstance()));
             Thread.sleep(3100);
             flip(a, 29, "Lobby Settings", 9, true);
             await(() -> a.c.players.containsKey(b.p.getEntityId()), 3);

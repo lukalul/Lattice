@@ -63,6 +63,11 @@ public final class TeamMates {
                         && mates(games, splash.getShooter(), target) && harms(splash));
             }
             @Override public boolean sees(@NotNull Player viewer, @NotNull Entity subject) { return before.sees(viewer, subject); }
+            // a new game mode does not undo who may see whom in a lobby or a game: the rules set there are asked again
+            @Override public void sightChanged(@NotNull Player player) {
+                player.updateViewableRule();
+                player.updateViewerRule();
+            }
             @Override public boolean edits(@NotNull Player player, @NotNull MechanicsWorld viewed) { return before.edits(player, viewed); }
             @Override public boolean seesBlocksOf(@NotNull Player viewer, @NotNull MechanicsWorld world) { return before.seesBlocksOf(viewer, world); }
         });
