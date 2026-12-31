@@ -498,8 +498,9 @@ public final class SelfTest {
                 .module(io.github.term4.polyp.mechanics.explosion.ExplosionSystem.class) != null;
         Double exBase = liveExplosion == null || liveExplosion.baseKnockback == null
                 ? null : liveExplosion.baseKnockback.constantOrNull();
-        Double exFlat = liveExplosion == null || liveExplosion.flatDamage == null
-                ? null : liveExplosion.flatDamage.constantOrNull();
+        Double exFlat = liveExplosion == null || liveExplosion.damageModel == null
+                ? null : (double) liveExplosion.damageModel.constantOrNull().amount(
+                        new io.github.term4.polyp.mechanics.explosion.DamageModel.Hit(null, 1, 1f, 0f));
         Integer tntFuse = liveTnt == null || liveTnt.fuseTicks == null
                 ? null : liveTnt.fuseTicks.constantOrNull();
         Boolean tntIgniteOnPlace = liveTnt == null || liveTnt.igniteOnPlace == null
@@ -1481,6 +1482,13 @@ public final class SelfTest {
             ta.instance().setBlock(exGlass, net.minestom.server.instance.block.Block.GLASS);
             gt.onBlockPlaced(placeBot.entity(), exWool, net.minestom.server.instance.block.Block.WHITE_WOOL);
             gt.onBlockPlaced(placeBot.entity(), exGlass, net.minestom.server.instance.block.Block.GLASS);
+            // two more, as far away from the middle: one in the open, one with the glass in between
+            net.minestom.server.coordinate.BlockVec exOpen = new net.minestom.server.coordinate.BlockVec(exX, exY + 2, exZ);
+            net.minestom.server.coordinate.BlockVec exBehind = new net.minestom.server.coordinate.BlockVec(exX, exY, exZ + 2);
+            for (net.minestom.server.coordinate.BlockVec far : java.util.List.of(exOpen, exBehind)) {
+                ta.instance().setBlock(far, net.minestom.server.instance.block.Block.WHITE_WOOL);
+                gt.onBlockPlaced(placeBot.entity(), far, net.minestom.server.instance.block.Block.WHITE_WOOL);
+            }
             if (liveExplosions != null) liveExplosions.explode(ta.instance(),
                     new net.minestom.server.coordinate.Vec(exX + 0.5, exY + 0.5, exZ + 0.5), 2.0f);
             boolean exWoolGone = ta.instance().getBlock(exWool).air() && !gt.isPlaced(exX, exY, exZ);
@@ -1488,6 +1496,12 @@ public final class SelfTest {
                     .compare(net.minestom.server.instance.block.Block.WHITE_WOOL);
             boolean exGlassKept = ta.instance().getBlock(exGlass)
                     .compare(net.minestom.server.instance.block.Block.GLASS) && gt.isPlaced(exX, exY, exZ + 1);
+            System.out.println("[selftest] explosion blocks behind glass: open=" + ta.instance().getBlock(exOpen).air()
+                    + " behind=" + ta.instance().getBlock(exBehind).air() + " (expect true, false)");
+            for (net.minestom.server.coordinate.BlockVec far : java.util.List.of(exOpen, exBehind)) {
+                ta.instance().setBlock(far, net.minestom.server.instance.block.Block.AIR);
+                gt.onBlockBroken(placeBot.entity(), far, net.minestom.server.instance.block.Block.WHITE_WOOL);
+            }
             System.out.println("[selftest] explosion blocks: woolBroke=" + exWoolGone
                     + " mapKept=" + exMapKept + " glassKept=" + exGlassKept + " (expect true, true, true)");
             ta.instance().setBlock(exWool, net.minestom.server.instance.block.Block.AIR);
@@ -2659,6 +2673,28 @@ public final class SelfTest {
                     && Math.abs(kbFirstDx - expectVx) < 1e-3
                     && Math.abs(kbTotal - expectKb) < 0.02;
             kbAtk.remove(); kbVic.remove();
+            // clicking while sprinting cuts the clicker's own flight, with the click at the hitter after the first tick
+            double[] flight = new double[2];
+            for (int run = 0; run < 2; run++) {
+                Bot hitter = new Bot("CutAtk" + run), flier = new Bot("CutVic" + run);
+                hitter.spawn(mvInst, new net.minestom.server.coordinate.Pos(0.5, 100, -2.5, -90f, 0f));
+                flier.spawn(mvInst, new net.minestom.server.coordinate.Pos(2.5, 100, -2.5, 90f, 0f));
+                hitter.entity().teleport(new net.minestom.server.coordinate.Pos(0.5, 100, -2.5, -90f, 0f)).join();
+                flier.entity().teleport(new net.minestom.server.coordinate.Pos(2.5, 100, -2.5, 90f, 0f)).join();
+                hitter.controller().aimAt(flier.player(), net.h2020.minestom.ai.api.bot.AimIntent.COMBAT);
+                flier.controller().aimAt(hitter.player(), net.h2020.minestom.ai.api.bot.AimIntent.COMBAT);
+                for (int i = 0; i < 12; i++) { hitter.controller().tickBody(); flier.controller().tickBody(); }
+                flier.controller().setSprinting(true);
+                hitter.controller().leftClick();
+                for (int i = 0; i < 10; i++) {
+                    flier.controller().tickBody();
+                    if (run == 1 && i == 0) flier.controller().leftClick();
+                }
+                flight[run] = flier.entity().getPosition().x() - 2.5;
+                hitter.remove(); flier.remove();
+            }
+            System.out.println("[selftest] bot click in flight: " + String.format(java.util.Locale.ROOT, "%.3f -> %.3f", flight[0], flight[1])
+                    + " ok=" + (flight[0] > 1.5 && Math.abs((flight[1] - 0.4) / (flight[0] - 0.4) - 0.6) < 0.02) + " (expect ok=true: 0.4 of the first tick, then six tenths)");
             System.out.println("[selftest] bot collision: wallX=" + String.format(java.util.Locale.ROOT, "%.3f", wallX)
                     + " blocked=" + wallBlocked + " burstX=" + String.format(java.util.Locale.ROOT, "%.3f", burstX)
                     + " noTunnel=" + wallNoTunnel

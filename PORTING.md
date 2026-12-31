@@ -32,8 +32,8 @@ the Minestom port, split into Gradle modules mirroring `main`'s layout, plus thi
   - `MapCatalog` / `MapInfo` — reads the *existing* `maps/<family>/<map>/map.yml` files (SnakeYAML), keyed by
     `family/name` (7 names are shared across families — Lighthouse, Mirage, Rooftop, Grave, Horizon, Frost,
     Agni Temple — so name alone is not an identity).
-  - `GeneratorSpeed` — the Fast/Medium/Slow Iron rule ported to pure Java (3 / 2 / 1 ingots per drop, 20 / 30 / 40
-    ticks at forge 0).
+  - `GeneratorSpeed` — what a forge gives: Fast, Medium and Slow Iron are 3, 2 and 1 ingots at once (Fast 5 in 3s and 4s), every 51 ticks
+    (61 in 3s and 4s), faster with each forge level and in the first 30 seconds; gold and emerald have their own times.
   - `SlimeReader` / `SlimeWorldBuilder` / `LegacyBlocks` — reads the slime store (`slime_worlds/<family>/<id>.swofty`,
     Slime World Manager format 10: zstd chunk blob, then per-section 1.8 block ids), translates the 1.8 ids to modern
     block names and places them into a Minestom instance.
@@ -44,7 +44,7 @@ the Minestom port, split into Gradle modules mirroring `main`'s layout, plus thi
     playing; balanced team assignment onto the emptiest team; beds from map.yml (both halves tracked and cleared
     on break) with break → elimination → winner; game end sets ENDING for 10 s then returns players to the lobby;
     the 2020 event timeline (Diamond II 6m, Emerald II 12m, Diamond III 18m, Emerald III 24m, Bed gone 30m,
-    Sudden Death 40m, Game End 50m) with tiered mid diamond/emerald generators (30/23/12 s and 65/50/30 s,
+    Sudden Death 40m, Game End 50m) with tiered mid diamond/emerald generators (30/23/12 s and 65/50/35 s, 55/40/27 in 3s and 4s,
     caps 4/8 and 2/5, real dropped items), all-beds-gone, ender dragons one per alive team (two with Dragon
     Buff) steered toward enemies/orbiting mid, and void deaths below y=0. `Games` owns the running games;
     `/lattice play <map>` starts one and puts you on a team spawn; breaking a bed block fires the bed logic.
@@ -453,8 +453,7 @@ the Minestom port, split into Gradle modules mirroring `main`'s layout, plus thi
     look-at-nearest-player and anchor refresh; BedwarsTools service methods (teamChest, testDeposit, generators,
     tower, reload, applySprint) implemented.
 - **Bed Wars remaining Minestom limits** (documented, not closed):
-  - Item drops are implemented in core (`ItemDrop` + `DroppedItemEntity`, mirroring HypixelRecreation's VRI
-    `ItemDrop`/`ItemDropPhysics` and Bed Wars `ActionGamePlayerEvent` list): Q/drop packet (single/stack), bot
+  - Item drops are implemented in core (`ItemDrop` + `DroppedItemEntity`): Q/drop packet (single/stack), bot
     `dropHeld`, container-close cursor drops and the player's own-screen cursor close spawn real item entities
     with 1.8 throw velocity, 40-tick pickup delay, 6000-tick despawn and 0.5-block merging; lobby menu items and
     Bed Wars tools cannot be dropped ("You cannot drop your tools!"), and non-playing Bed Wars players cannot
@@ -683,23 +682,18 @@ run it — it is extremely heavy.
 
 ## PvP library
 
-`io.github.term4:polyp:0.3.0` (Swofty's vendored HypixelRecreation pvp) is the combat dependency. The wiring mirrors
-HypixelRecreation's `TypeBedWarsGameLoader.initializePolyp()`: the `HYPIXEL_BEDWARS` preset with `Compat18` and
-`Fixes18`, TNT with `igniteOnPlace(false)`, and the attack/damage/knockback/projectile/attribute/consumable/blocking/
-hunger/fixes systems plus VRI (tntIgnite) and `ExplosionSystem` installed from the profile-resolved explosion config.
-Fireballs are Polyp's BedWars fireball projectile; TNT blocks are placed normally and primed by the placement handler
-(50-tick Hypixel fuse), with flint and steel / fire charge ignition from VRI. Fall damage is Polyp's `minecraft:fall`
-producer for game instances; the lobby instance disables it (the hub void guard owns lobby falls), and Lattice game
-ghosts are cancelled on Polyp's `DamageEvent`. Polyp 0.3.0 targets Minestom 26_3-SNAPSHOT; against 26.4.1 the
-player-provider path is left off (`ConnectionManager.getOnlinePlayers` return type changed), world sounds are off
-(`Block.blockSoundType` removed), and compatibility shadows cover `VanillaBlocking`/`CompatState` (`BlocksAttacks`
-constructor), `BlockContact` (`Block.blocksMotion` -> `solid`), `ExplosionSystem` (`ExplosionPacket` knockback
-argument) and `PrimedTnt` (`EntityPositionSyncPacket`). Explosion block breaking uses the Hypixel profile config with
-the vanilla-1.8 ray policy narrowed to Bed Wars' rule hook: only player-placed, non-bed, non-blast-proof blocks, no
-item drops (`ExplosionEvent` also filters and clears the placed-block tracking). Lattice's old hand-rolled
-`ExplosionKnockback`/TNT scheduler is removed. HR's `MechanicsWorld.TAG`/`BedWarsMechanicsWorld` wrapper only records
-Polyp particles/sounds into the replay manager, which Lattice's replay does not hook, so the default world wrapper is
-kept.
+[Polyp](https://github.com/TennacleCore/Polyp) (MIT) does the fighting. It publishes no nightlies and its last release is
+0.3.0, so `libs/` holds its master of 28 December 2026 (commit `5774ef78`, version 0.3.1), built unchanged against the
+same Minestom; `libs/polyp.txt` has checksums and licence. To move on: check out the new commit, `gradlew :core:jar
+:world:jar`, replace the two jars, their names in `modules/core/build.gradle` and the text file, run all tests.
+
+`Pvp` sets it up: the `HYPIXEL_BEDWARS` preset with the 1.8 behaviour for newer clients and the fixes for old ones. Ours
+are only: arrows with a damage type of their own (`ArrowDamage`), no fall damage in the main lobby and for ghosts, TNT lit
+by the game that placed it (fuse 50 ticks) and otherwise only with flint and steel or a fire charge inside a running game,
+explosions that take only what the game allows (`canExplosionBreak`) and drop nothing. Drops and pickups are ours
+(`ItemDrop`, `ItemPickup`), Polyp's are off. Its own player class is off as well: Lattice's players are Minestom's, and 1.8
+clients are served by `modules/via`. What Polyp does only for its own class (holding a hit for the next packet of the
+victim, delayed packets, the relay of positions) therefore does not happen.
 
 ## Ported to Minestom so far (branch `minestom`)
 

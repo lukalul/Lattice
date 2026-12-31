@@ -2,9 +2,9 @@
 
 [Swofty's HypixelRecreation](https://github.com/Swofty-Developments/HypixelRecreation) is another Minestom server that
 recreates Hypixel. Its licence is AGPL-3.0, Lattice's is MIT, so what is marked "new" below was written anew after its
-behaviour, without its code. Some older files (`BedwarsLevels`, `BedwarsStatsMenu`, `BedwarsDreamRotation`, `ItemDrop`,
-`TrackerMenu` and a few more) say in their headers that they were ported from it; their licence still has to be settled.
-The table is as of its commit `05609c1b` (4 December 2026) and leaves out SkyBlock, hosting
+behaviour, without its code. The older files that had been ported from it (levels, statistics and Dream menus, tracker,
+dropped items, spark, the Polyp set-up and six map files) were replaced by new ones on 31 December 2026; the old ones are
+in the history. The three lobby worlds `swofty_lobby_*` still come from there. The table is as of its commit `05609c1b` (4 December 2026) and leaves out SkyBlock, hosting
 and moderation.
 
 "New" was added in this round, "yes" was there before.

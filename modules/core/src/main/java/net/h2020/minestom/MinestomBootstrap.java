@@ -129,87 +129,7 @@ public final class MinestomBootstrap {
         // item drops: Minestom fires ItemDropEvent and clears the hand but never spawns an ItemEntity
         ItemDrop.install(events, games);
 
-        // Polyp (Swofty's vendored pvp): legacy (1.8) combat - weapons, armour, bows, projectiles, knockback,
-        // attack cooldown, blocking, hunger, fall damage. Polyp's fall producer owns fall damage now; the lobby
-        // instance disables it below (the hub's void guard owns lobby falls), and game ghosts are cancelled.
-        io.github.term4.polyp.Polyp polyp = io.github.term4.polyp.Polyp.getInstance();
-        // Polyp 0.3.0 was built against Minestom 26_3-SNAPSHOT; 26.4.1 changed ConnectionManager.getOnlinePlayers'
-        // return type (Collection -> Set), which PlayerConfigApplier.applyAll calls. Keep the plain Minestom Player
-        // provider (as before) so that path is not installed; mechanics/events still work through plain players.
-        polyp.installPlayerProvider = false;
-        polyp.metaFix = false;
-        // Polyp 0.3.0 world sounds call Block.blockSoundType(), removed in Minestom 26.4.1; not used here
-        polyp.installWorldSounds = false;
-        polyp.init();
-        // HypixelRecreation's BedWars Polyp wiring: HYPIXEL_BEDWARS preset + Compat18/Fixes18, TNT placed unprimed
-        // (ignition is ours via TntIgnite), then the profile's explosion config, which we narrow to game blocks.
-        io.github.term4.polyp.MechanicsProfile pvpProfile =
-                io.github.term4.polyp.presets.Preset.HYPIXEL_BEDWARS.profile().toBuilder()
-                        .set(io.github.term4.polyp.MechanicsKeys.COMPAT,
-                                io.github.term4.polyp.platform.compatibility.Compat18.config())
-                        .set(io.github.term4.polyp.MechanicsKeys.FIXES,
-                                io.github.term4.polyp.platform.fixes.Fixes18.config())
-                        .set(io.github.term4.polyp.MechanicsKeys.TNT,
-                                io.github.term4.polyp.presets.hypixel.Tnt.config().toBuilder()
-                                        .igniteOnPlace(false).build())
-                        .set(io.github.term4.polyp.MechanicsKeys.PROJECTILES, ArrowDamage.in(
-                                io.github.term4.polyp.presets.Preset.HYPIXEL_BEDWARS.profile().get(io.github.term4.polyp.MechanicsKeys.PROJECTILES)))
-                        .build();
-        polyp.profiles().setGlobal(pvpProfile);
-        // lobby falls are free (the hub's void guard owns them); game falls use Polyp's fall damage
-        polyp.profiles().setInstance(lobby, io.github.term4.polyp.MechanicsKeys.DAMAGE, pvpDamageWithoutFall());
-        io.github.term4.polyp.mechanics.attack.AttackSystem.install(polyp);
-        io.github.term4.polyp.mechanics.damage.DamageSystem.install(polyp);
-        io.github.term4.polyp.mechanics.knockback.KnockbackSystem.install(polyp);
-        io.github.term4.polyp.mechanics.projectile.ProjectileSystem.install(polyp);
-        io.github.term4.polyp.mechanics.attribute.AttributeSystem.install(polyp);
-        io.github.term4.polyp.mechanics.consumable.ConsumableSystem.install(polyp);
-        io.github.term4.polyp.mechanics.blocking.BlockingSystem.install(polyp);
-        io.github.term4.polyp.mechanics.hunger.HungerSystem.install(polyp);
-        io.github.term4.polyp.platform.fixes.FixesSystem.install(polyp);
-        io.github.term4.polyp.vri.Vri.install(polyp, io.github.term4.polyp.vri.VriConfig.builder()
-                .tntIgnite(true).build());
-        io.github.term4.polyp.mechanics.explosion.ExplosionConfig explosionConfig =
-                polyp.profiles().resolve(null, io.github.term4.polyp.MechanicsKeys.EXPLOSION).toBuilder()
-                        .blockBreaking(io.github.term4.polyp.presets.vanilla18.Explosion.blockBreaking()
-                                .toBuilder()
-                                .interaction(io.github.term4.polyp.mechanics.explosion.BlockBreaking.Interaction
-                                        .DESTROY_NO_DROPS)
-                                .breakRule((block, position, ctx) -> {
-                                    Games g = Games.current();
-                                    Object game = g == null ? null : g.gameAt(ctx.instance());
-                                    return game instanceof LatticeGame rule
-                                            && rule.canExplosionBreak(position, block);
-                                })
-                                .build())
-                        .build();
-        polyp.profiles().setGlobal(io.github.term4.polyp.MechanicsKeys.EXPLOSION, explosionConfig);
-        io.github.term4.polyp.mechanics.explosion.ExplosionSystem explosions =
-                io.github.term4.polyp.mechanics.explosion.ExplosionSystem.install(polyp, explosionConfig);
-        // TNT only primes inside a running game; hand ignition respects the game's build rules
-        events.addListener(io.github.term4.polyp.api.event.explosion.TntPrimeEvent.class, event -> {
-            Object runningTnt = games.gameAt(event.world().instance());
-            if (!(runningTnt instanceof LatticeGame game)) { event.setCancelled(true); return; }
-            if (event.cause() == io.github.term4.polyp.api.event.explosion.TntPrimeEvent.Cause.PLACEMENT
-                    && event.igniter() instanceof Player placer && event.blockPos() != null) {
-                net.minestom.server.coordinate.Point bp = event.blockPos();
-                String deny = game.placeDenial(placer,
-                        new net.minestom.server.coordinate.BlockVec(bp.blockX(), bp.blockY(), bp.blockZ()),
-                        Block.TNT);
-                if (deny != null) {
-                    event.setCancelled(true);
-                    placer.sendMessage(Component.text(deny));
-                }
-            }
-        });
-        // Lattice game ghosts (Bed Wars respawn/eliminated, game spectators) take no fall damage; Polyp's fall
-        // producer exempts spectator/flying/creative, this also covers any ghost state that isn't flying.
-        events.addListener(io.github.term4.polyp.api.event.damage.DamageEvent.class, event -> {
-            if (!(event.target() instanceof Player p)) return;
-            if (!io.github.term4.polyp.mechanics.damage.types.fall.FallDamage.KEY.equals(event.type().key())) return;
-            Object running = games.gameAt(p.getInstance());
-            if (running instanceof LatticeGame game && game.isGhost(p)) event.setCancelled(true);
-        });
+        Pvp.install(events, games, lobby);
 
         // offline/ViaProxy logins can arrive with an all-zero UUID; Minestom passes event.getGameProfile() to
         // createPlayer and LoginSuccess, so replace it with the vanilla offline UUID before configuration
@@ -493,10 +413,7 @@ public final class MinestomBootstrap {
             }
             if (block.compare(Block.TNT)) {
                 event.setCancelled(true);
-                if (explosions.primeTnt(event.getInstance(), event.getBlockPosition(), event.getPlayer(),
-                        io.github.term4.polyp.api.event.explosion.TntPrimeEvent.Cause.PLACEMENT) != null) {
-                    io.github.term4.polyp.util.HeldItems.consumeOne(event.getPlayer(), event.getHand());
-                }
+                Pvp.placeTnt(event);
                 return;
             }
             // completing a double slab replaces the clicked slab instead of adding a block above it
@@ -566,21 +483,6 @@ public final class MinestomBootstrap {
 
         // headless check of the ported loop: tick a game a fixed number of times and print what the forges made
         for (LatticeModule m : modules) m.selfTest(catalog);
-    }
-
-    /**
-     * Vanilla 1.8 damage config with Polyp's minecraft:fall producer switched off, for the lobby instance
-     * (the hub's void guard owns lobby falls; game instances keep Polyp's fall damage enabled).
-     */
-    private static io.github.term4.polyp.mechanics.damage.DamageConfig pvpDamageWithoutFall() {
-        io.github.term4.polyp.mechanics.damage.DamageConfig base =
-                io.github.term4.polyp.Polyp.getInstance().profiles().resolve(null,
-                        io.github.term4.polyp.MechanicsKeys.DAMAGE);
-        if (base == null) base = io.github.term4.polyp.presets.vanilla18.Vanilla18.damage();
-        return io.github.term4.polyp.mechanics.damage.DamageConfig.builder(base)
-                .typeConfig(io.github.term4.polyp.mechanics.damage.types.fall.FallDamageConfig.builder()
-                        .enabled(false).build())
-                .build();
     }
 
     /** Port from -Dlattice.port, or 25565. */
