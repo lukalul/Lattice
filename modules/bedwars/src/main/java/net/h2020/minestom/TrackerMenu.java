@@ -1,251 +1,163 @@
 package net.h2020.minestom;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Player;
 import net.minestom.server.inventory.Inventory;
-import net.minestom.server.inventory.InventoryType;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
-/**
- * The in-game Compass menu: Quick Communications (team shout presets, team/resource pickers) and the enemy
- * Tracker Shop (2 emeralds, tracks an enemy team until you die, unlocked once all enemy beds are gone). Ported
- * from HypixelRecreation's GUITrackerAndCommunication / GUIQuickCommunications / GUIPurchaseEnemyTracker.
- */
+/** What the compass opens in a game of Bed Wars: short messages to the team, and a tracker for an enemy team. */
 public final class TrackerMenu {
 
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
-    private static final Map<Inventory, Map<Integer, Runnable>> MENUS =
-            new LinkedHashMap<Inventory, Map<Integer, Runnable>>();
+    private static final String STYLE = "bedwars-tracker";
+    private static final int PRICE = 2;
+
+    /** What still has to be chosen before a message can go out. */
+    private enum Choice { NONE, TEAM, RESOURCE }
+
+    private record Message(int slot, Material icon, String text, Choice choice) { }
+
+    private static final List<Message> MESSAGES = List.of(
+            new Message(10, Material.BOOK, "Hello (\uff9f\u25e1\uff9f)/!", Choice.NONE),
+            new Message(11, Material.BOOK, "I'm coming back to base!", Choice.NONE),
+            new Message(12, Material.IRON_BARS, "I'm defending!", Choice.NONE),
+            new Message(13, Material.IRON_SWORD, "I'm attacking", Choice.TEAM),
+            new Message(14, Material.DIAMOND, "I'm collecting", Choice.RESOURCE),
+            new Message(15, Material.CHEST, "I have", Choice.RESOURCE),
+            new Message(20, Material.BOOK, "Thank You!", Choice.NONE),
+            new Message(21, Material.BOOK, "Get back to base!", Choice.NONE),
+            new Message(22, Material.IRON_BARS, "Please defend!", Choice.NONE),
+            new Message(23, Material.IRON_SWORD, "Let's attack", Choice.TEAM),
+            new Message(24, Material.DIAMOND, "We need", Choice.RESOURCE),
+            new Message(25, Material.FEATHER, "Player incoming!!", Choice.NONE));
+
+    private static final Map<String, Material> RESOURCES = new java.util.TreeMap<>(Map.of(
+            "Iron", Material.IRON_INGOT, "Gold", Material.GOLD_INGOT, "Diamond", Material.DIAMOND, "Emerald", Material.EMERALD));
 
     private TrackerMenu() { }
 
-    public static boolean isMenu(Inventory inv) { return inv != null && MENUS.containsKey(inv); }
+    public static boolean isMenu(Inventory inv) { return inv != null && SettingsMenu.isMenu(inv); }
 
-    public static boolean click(Player p, Inventory inv, int slot) {
-        Map<Integer, Runnable> actions = MENUS.remove(inv);
-        if (actions == null) return false;
-        Runnable r = actions.get(slot);
-        if (r != null) r.run();
-        return true;
+    private static void show(Player p, Inventory inv) { MenuStyle.open(p, STYLE, inv); }
+
+    private static Inventory done(Inventory inv) {
+        SettingsMenu.fill(inv, Material.GRAY_STAINED_GLASS_PANE);
+        return inv;
     }
 
-    private static ItemStack item(Material m, String name, String... lore) {
-        ItemStack s = ItemStack.of(m).withCustomName(LEGACY.deserialize(name));
-        if (lore.length > 0) {
-            List<Component> ls = new ArrayList<Component>();
-            for (String l : lore) ls.add(LEGACY.deserialize(l));
-            s = s.withLore(ls);
+    public static Inventory build(BedwarsGame game, Player viewer) {
+        Inventory inv = SettingsMenu.menu("Tracker & Communication", 3);
+        SettingsMenu.put(inv, 11, SettingsMenu.item(Material.EMERALD, "\u00a7aQuick Communications",
+                "\u00a77Tell your team something with", "\u00a77a single click.", "", "\u00a7eClick to open!"), (p, click) -> show(p, messages(game, p)));
+        SettingsMenu.put(inv, 15, SettingsMenu.item(Material.COMPASS, "\u00a7aTracker Shop",
+                "\u00a77Let your compass point at an", "\u00a77enemy team until you die.", "", "\u00a7eClick to open!"), (p, click) -> show(p, trackers(game, p)));
+        return done(inv);
+    }
+
+    private static Inventory messages(BedwarsGame game, Player viewer) {
+        Inventory inv = SettingsMenu.menu("Quick Communications", 5);
+        for (Message m : MESSAGES) {
+            String title = switch (m.choice) { case NONE -> m.text; case TEAM -> m.text + " a team!"; case RESOURCE -> m.text + " resources!"; };
+            SettingsMenu.put(inv, m.slot, SettingsMenu.item(m.icon, "\u00a7a" + title, "", m.choice == Choice.NONE ? "\u00a7eClick to send!"
+                    : "\u00a7eClick to choose the " + (m.choice == Choice.TEAM ? "team!" : "resource!")), (p, click) -> {
+                switch (m.choice) {
+                    case NONE -> say(game, p, m.text);
+                    case TEAM -> show(p, teams(game, p, m.text));
+                    case RESOURCE -> show(p, resources(game, m.text));
+                }
+            });
         }
-        return s;
+        SettingsMenu.back(inv, 40, "Tracker & Communication", p -> show(p, build(game, p)));
+        return done(inv);
     }
 
-    private static Inventory menu(String title, int rows) {
-        InventoryType type = switch (rows) {
-            case 1 -> InventoryType.CHEST_1_ROW;
-            case 2 -> InventoryType.CHEST_2_ROW;
-            case 3 -> InventoryType.CHEST_3_ROW;
-            case 4 -> InventoryType.CHEST_4_ROW;
-            case 5 -> InventoryType.CHEST_5_ROW;
-            default -> InventoryType.CHEST_6_ROW;
-        };
-        Inventory inv = new Inventory(type, LEGACY.deserialize(title));
-        MENUS.put(inv, new LinkedHashMap<Integer, Runnable>());
-        return inv;
-    }
-
-    private static void put(Inventory inv, int slot, ItemStack stack, Runnable action) {
-        inv.setItemStack(slot, stack);
-        MENUS.get(inv).put(slot, action);
-    }
-
-    private static void fill(Inventory inv) {
-        ItemStack glass = ItemStack.of(Material.GRAY_STAINED_GLASS_PANE).withCustomName(Component.text(" "));
-        for (int i = 0; i < inv.getSize(); i++) if (inv.getItemStack(i).isAir()) inv.setItemStack(i, glass);
-    }
-
-    public static Inventory build(BedwarsGame game, Player p) {
-        Inventory inv = menu("Tracker & Communication", 3);
-        put(inv, 11, item(Material.EMERALD, "\u00a7aQuick Communications",
-                "\u00a77Send highlighted chat messages to", "\u00a77your teammates!", "",
-                "\u00a7eClick to open!"),
-                () -> MenuStyle.open(p, "bedwars-tracker", quickCommunications(game, p)));
-        put(inv, 15, item(Material.COMPASS, "\u00a7aTracker Shop",
-                "\u00a77Purchase a tracking upgrade for your", "\u00a77compass which will track each player",
-                "\u00a77on a specific team until you die.", "",
-                "\u00a7eClick to open!"),
-                () -> MenuStyle.open(p, "bedwars-tracker", trackerShop(game, p)));
-        fill(inv);
-        return inv;
-    }
-
-    private static Inventory quickCommunications(BedwarsGame game, Player p) {
-        Inventory inv = menu("Quick Communications", 5);
-        put(inv, 10, item(Material.BOOK, "\u00a7aHello (\uff9f\u25e1\uff9f)/!", "", "\u00a7eClick to send!"),
-                () -> sendAndClose(game, p, "Hello (\uff9f\u25e1\uff9f)/!"));
-        put(inv, 11, item(Material.BOOK, "\u00a7aI'm coming back to base!", "", "\u00a7eClick to send!"),
-                () -> sendAndClose(game, p, "I'm coming back to base!"));
-        put(inv, 12, item(Material.IRON_BARS, "\u00a7aI'm defending!", "", "\u00a7eClick to send!"),
-                () -> sendAndClose(game, p, "I'm defending!"));
-        put(inv, 13, item(Material.IRON_SWORD, "\u00a7aI'm attacking!",
-                "\u00a77You will be able to select the Team.", "", "\u00a7eClick to select!"),
-                () -> MenuStyle.open(p, "bedwars-tracker", teamSelect(game, p, "I'm attacking")));
-        put(inv, 14, item(Material.DIAMOND, "\u00a7aI'm collecting resources!",
-                "\u00a77You will be able to select the", "\u00a77Resource.", "", "\u00a7eClick to select!"),
-                () -> MenuStyle.open(p, "bedwars-tracker", resourceSelect(game, p, "I'm collecting")));
-        put(inv, 15, item(Material.CHEST, "\u00a7aI have resources!",
-                "\u00a77You will be able to select the", "\u00a77Resource.", "", "\u00a7eClick to select!"),
-                () -> MenuStyle.open(p, "bedwars-tracker", resourceSelect(game, p, "I have")));
-        put(inv, 20, item(Material.BOOK, "\u00a7aThank You!", "", "\u00a7eClick to send!"),
-                () -> sendAndClose(game, p, "Thank You!"));
-        put(inv, 21, item(Material.BOOK, "\u00a7aGet back to base!", "", "\u00a7eClick to send!"),
-                () -> sendAndClose(game, p, "Get back to base!"));
-        put(inv, 22, item(Material.IRON_BARS, "\u00a7aPlease defend!", "", "\u00a7eClick to send!"),
-                () -> sendAndClose(game, p, "Please defend!"));
-        put(inv, 23, item(Material.IRON_SWORD, "\u00a7aLet's attack!",
-                "\u00a77You will be able to select the Team.", "", "\u00a7eClick to select!"),
-                () -> MenuStyle.open(p, "bedwars-tracker", teamSelect(game, p, "Let's attack")));
-        put(inv, 24, item(Material.DIAMOND, "\u00a7aWe need resources!",
-                "\u00a77You will be able to select the", "\u00a77Resource.", "", "\u00a7eClick to select!"),
-                () -> MenuStyle.open(p, "bedwars-tracker", resourceSelect(game, p, "We need")));
-        put(inv, 25, item(Material.FEATHER, "\u00a7aPlayer incoming!!", "", "\u00a7eClick to send!"),
-                () -> sendAndClose(game, p, "Player incoming!!"));
-        put(inv, 40, item(Material.ARROW, "\u00a77Back"), () -> MenuStyle.open(p, "bedwars-tracker", build(game, p)));
-        fill(inv);
-        return inv;
-    }
-
-    private static void sendAndClose(BedwarsGame game, Player p, String msg) {
-        sendTeamMessage(game, p, msg);
-        p.closeInventory();
-    }
-
-    private static Inventory teamSelect(BedwarsGame game, Player p, String action) {
-        Inventory inv = menu("Select Team", 3);
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19};
-        int i = 0;
-        String own = game.teamOf(p.getUuid());
-        for (String team : game.teams().keySet()) {
-            if (i >= slots.length) break;
-            if (team.equals(own)) continue;
-            final String t = team;
-            put(inv, slots[i++], item(Material.RED_BED,
-                    TeamColors.chat(team) + TeamColors.displayName(team) + " Team",
-                    "\u00a77Click to send!", "", "\u00a7eClick to select!"),
-                    () -> sendAndClose(game, p, action + " " + TeamColors.displayName(t) + " Team!"));
+    private static Inventory teams(BedwarsGame game, Player viewer, String start) {
+        Inventory inv = SettingsMenu.menu("Select Team", 4);
+        int n = 0;
+        for (String team : enemies(game, viewer)) {
+            String name = TeamColors.displayName(team) + " Team";
+            SettingsMenu.put(inv, cell(n++), SettingsMenu.item(TeamColors.wool(team), TeamColors.chat(team) + name, "", "\u00a7eClick to send!"),
+                    (p, click) -> say(game, p, start + " " + name + "!"));
         }
-        put(inv, 31, item(Material.ARROW, "\u00a77Back"), () -> MenuStyle.open(p, "bedwars-tracker", quickCommunications(game, p)));
-        fill(inv);
-        return inv;
+        SettingsMenu.back(inv, 31, "Quick Communications", p -> show(p, messages(game, p)));
+        return done(inv);
     }
 
-    private static Inventory resourceSelect(BedwarsGame game, Player p, String action) {
-        Inventory inv = menu("Select Resource", 3);
-        Object[][] rows = {
-                {10, Material.IRON_INGOT, "Iron"},
-                {11, Material.GOLD_INGOT, "Gold"},
-                {12, Material.DIAMOND, "Diamond"},
-                {13, Material.EMERALD, "Emerald"}
-        };
-        for (Object[] r : rows) {
-            final String res = (String) r[2];
-            put(inv, (Integer) r[0], item((Material) r[1], "\u00a7a" + res,
-                    "\u00a77Click to send!", "", "\u00a7eClick to select!"),
-                    () -> sendAndClose(game, p, action + " " + res + "!"));
-        }
-        put(inv, 31, item(Material.ARROW, "\u00a77Back"), () -> MenuStyle.open(p, "bedwars-tracker", quickCommunications(game, p)));
-        fill(inv);
-        return inv;
+    private static Inventory resources(BedwarsGame game, String start) {
+        Inventory inv = SettingsMenu.menu("Select Resource", 4);
+        int n = 0;
+        for (Map.Entry<String, Material> r : RESOURCES.entrySet())
+            SettingsMenu.put(inv, cell(n++), SettingsMenu.item(r.getValue(), "\u00a7a" + r.getKey(), "", "\u00a7eClick to send!"),
+                    (p, click) -> say(game, p, start + " " + r.getKey() + "!"));
+        SettingsMenu.back(inv, 31, "Quick Communications", p -> show(p, messages(game, p)));
+        return done(inv);
     }
 
-    /** Send the highlighted TEAM > message to the player's team (or everyone in solo). */
-    public static void sendTeamMessage(BedwarsGame game, Player from, String msg) {
-        if (game == null || from == null) return;
-        String line = "\u00a7a\u00a7lTEAM > \u00a7r" + BedwarsGame.rankName(from) + "\u00a7f: " + msg;
-        Component c = LEGACY.deserialize(line);
-        if (game.soloMode()) {
-            for (Player o : game.arena().instance().getPlayers()) if (!Lobby.isBot(o)) o.sendMessage(c);
-            return;
-        }
+    /** Seven to a row, from the second row and column on. */
+    private static int cell(int n) { return 10 + n / 7 * 9 + n % 7; }
+
+    private static List<String> enemies(BedwarsGame game, Player p) {
+        List<String> all = new ArrayList<>(game.teams().keySet());
+        all.remove(game.teamOf(p.getUuid()));
+        return all;
+    }
+
+    /** Green, to the team; to the whole game when everybody plays alone. */
+    private static void say(BedwarsGame game, Player from, String text) {
+        from.closeInventory();
+        String line = "\u00a7a\u00a7lTEAM > \u00a7r" + BedwarsGame.rankName(from) + "\u00a7f: " + text;
         String team = game.teamOf(from.getUuid());
-        if (team == null) return;
-        for (java.util.UUID id : game.teamIds(team)) {
-            Player o = net.minestom.server.MinecraftServer.getConnectionManager().getOnlinePlayerByUuid(id);
-            if (o != null && !Lobby.isBot(o)) o.sendMessage(c);
-        }
+        for (Player p : game.arena().instance().getPlayers())
+            if (!Lobby.isBot(p) && (game.soloMode() || team != null && team.equals(game.teamOf(p.getUuid())))) p.sendMessage(line);
     }
 
-    private static Inventory trackerShop(BedwarsGame game, Player p) {
-        Inventory inv = menu("Purchase Enemy Tracker", 4);
-        String own = game.teamOf(p.getUuid());
-        List<String> enemies = new ArrayList<String>();
-        boolean anyBed = false;
-        for (String team : game.teams().keySet()) {
-            if (team.equals(own)) continue;
-            boolean hasPlayers = false;
-            for (java.util.UUID id : game.teamIds(team)) {
-                Player m = net.minestom.server.MinecraftServer.getConnectionManager().getOnlinePlayerByUuid(id);
-                if (m != null && !game.isOut(id)) { hasPlayers = true; break; }
-            }
-            if (!hasPlayers) continue;
-            enemies.add(team);
-            if (game.hasBed(team)) anyBed = true;
+    private static Inventory trackers(BedwarsGame game, Player viewer) {
+        Inventory inv = SettingsMenu.menu("Purchase Enemy Tracker", 4);
+        int n = 0;
+        for (String team : enemies(game, viewer)) {
+            if (game.teamIds(team).stream().noneMatch(id -> plays(game, id))) continue;
+            String no = refusal(viewer, game, team);
+            SettingsMenu.put(inv, cell(n++), SettingsMenu.item(TeamColors.wool(team),
+                    (no == null ? "\u00a7a" : "\u00a7c") + "Track " + TeamColors.chat(team) + TeamColors.displayName(team) + " Team",
+                    "\u00a77Your compass points at the", "\u00a77nearest player of this team", "\u00a77until you die.", "",
+                    "\u00a77Cost: \u00a72" + PRICE + " Emeralds", "", no == null ? "\u00a7eClick to purchase!" : no), (p, click) -> {
+                String refused = purchaseTracker(p, game, team);
+                if (refused != null) p.sendMessage(refused);
+                show(p, trackers(game, p));
+            });
         }
-        boolean unlocked = !anyBed;
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19};
-        if (enemies.isEmpty()) {
-            put(inv, 13, item(Material.LIME_STAINED_GLASS_PANE, "\u00a7aNo enemies left",
-                    "\u00a77There are no enemy teams", "\u00a77left to track."), () -> { });
-        }
-        for (int i = 0; i < enemies.size() && i < slots.length; i++) {
-            String team = enemies.get(i);
-            boolean tracking = team.equalsIgnoreCase(game.trackedTeam(p.getUuid()));
-            boolean afford = Shop.count(p.getInventory(), Material.EMERALD) >= 2;
-            String color = unlocked && (afford || tracking) ? "\u00a7a" : "\u00a7c";
-            List<String> lore = new ArrayList<String>();
-            lore.add("\u00a77Purchase tracking upgrade for your");
-            lore.add("\u00a77compass which will track each player");
-            lore.add("\u00a77on a specific team until you die.");
-            lore.add("");
-            lore.add("\u00a77Cost: \u00a72" + 2 + " Emeralds");
-            lore.add("");
-            if (!unlocked) lore.add("\u00a7cUnlocks when all enemy beds are destroyed!");
-            else if (tracking) lore.add("\u00a7aYou are already tracking this team!");
-            else if (afford) lore.add("\u00a7eClick to purchase!");
-            else lore.add("\u00a7cYou don't have enough Emeralds!");
-            put(inv, slots[i], item(Material.RED_BED,
-                    color + "Track Team " + TeamColors.chat(team) + TeamColors.displayName(team),
-                    lore.toArray(new String[0])),
-                    () -> { purchaseTracker(p, game, team); MenuStyle.open(p, "bedwars-tracker", trackerShop(game, p)); });
-        }
-        put(inv, 31, item(Material.ARROW, "\u00a77Back"), () -> MenuStyle.open(p, "bedwars-tracker", build(game, p)));
-        fill(inv);
-        return inv;
+        if (n == 0) SettingsMenu.put(inv, 13, SettingsMenu.item(Material.LIME_STAINED_GLASS_PANE, "\u00a7aNo enemies left",
+                "\u00a77There is nobody to track."), null);
+        SettingsMenu.back(inv, 31, "Tracker & Communication", p -> show(p, build(game, p)));
+        return done(inv);
     }
 
-    /** Buy the tracker for a team; returns null on success or the player-facing refusal. */
+    private static boolean plays(BedwarsGame game, UUID id) {
+        return !game.isOut(id) && MinecraftServer.getConnectionManager().getOnlinePlayerByUuid(id) != null;
+    }
+
+    /** Why this player cannot have a tracker for the team now, or null. */
+    private static String refusal(Player p, BedwarsGame game, String team) {
+        List<String> enemies = enemies(game, p);
+        if (team == null || !enemies.contains(team)) return "\u00a7cYou can only track an enemy team!";
+        if (team.equals(game.trackedTeam(p.getUuid()))) return "\u00a7aYou are already tracking this team!";
+        if (enemies.stream().anyMatch(game::hasBed)) return "\u00a7cUnlocks when all enemy beds are destroyed!";
+        if (Shop.count(p.getInventory(), Material.EMERALD) < PRICE) return "\u00a7cYou don't have enough Emeralds!";
+        return null;
+    }
+
+    /** Null when it was bought, otherwise the reason it was not. */
     public static String purchaseTracker(Player p, BedwarsGame game, String team) {
-        String own = game.teamOf(p.getUuid());
-        if (team == null || team.equals(own)) return "\u00a7cYou can't track your own team!";
-        for (String t : game.teams().keySet())
-            if (t.equalsIgnoreCase(team) && game.hasBed(t))
-                return "\u00a7cUnlocks when all enemy beds are destroyed!";
-        if (team.equalsIgnoreCase(game.trackedTeam(p.getUuid())))
-            return "\u00a7cYou are already tracking this team!";
-        if (Shop.count(p.getInventory(), Material.EMERALD) < 2)
-            return "\u00a7cYou don't have enough Emeralds!";
-        Shop.remove(p.getInventory(), Material.EMERALD, 2);
+        String no = refusal(p, game, team);
+        if (no != null) return no;
+        Shop.remove(p.getInventory(), Material.EMERALD, PRICE);
         game.setTracker(p.getUuid(), team);
-        String msg = "\u00a7aYour compass is now tracking " + TeamColors.chat(team)
-                + TeamColors.displayName(team) + " Team\u00a7a!";
-        p.sendMessage(Component.text(msg));
+        p.sendMessage("\u00a7aYour compass now points at " + TeamColors.chat(team) + TeamColors.displayName(team) + " Team\u00a7a!");
         return null;
     }
 }

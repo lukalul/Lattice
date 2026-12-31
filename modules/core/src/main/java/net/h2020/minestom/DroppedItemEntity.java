@@ -3,66 +3,48 @@ package net.h2020.minestom;
 import net.minestom.server.entity.ItemEntity;
 import net.minestom.server.event.EventDispatcher;
 import net.minestom.server.event.entity.EntityItemMergeEvent;
-import net.minestom.server.instance.EntityTracker;
-import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
-import net.minestom.server.utils.time.TimeUnit;
+import net.minestom.server.timer.TaskSchedule;
 
 /**
- * A dropped item with the parts of HypixelRecreation's {@code VanillaItemEntity} Minestom omits: a 6000-tick
- * despawn (5 minutes, 1.8 {@code EntityItem.age}) and merging that ignores the pickup delay (1.8 combines fresh
- * drops immediately; Minestom's own scan waits until both items are pickable).
+ * An item on the ground with the two habits of 1.8 that Minestom's own lacks: it is gone after five minutes, and equal
+ * stacks that lie together join at once, not only when they can be picked up.
  */
 public final class DroppedItemEntity extends ItemEntity {
 
-    public static final int DESPAWN_TICKS = 6000;
-    private static final int MERGE_CHECK_INTERVAL_TICKS = 10;
-    private static final float MERGE_RANGE = 0.5f;
+    private static final int LIFE = 5 * 60 * 20;
+    private static final double REACH = 0.5;
 
-    private int despawnTicks = DESPAWN_TICKS;
-    private int ticksSinceMergeCheck;
-
-    public DroppedItemEntity(ItemStack itemStack) {
-        super(itemStack);
-        setMergeRange(MERGE_RANGE);
+    public DroppedItemEntity(ItemStack stack) {
+        super(stack);
+        setMergeable(false); // Minestom's own joining would wait for the delay; join() below does it
     }
-
-    public int despawnTicks() { return despawnTicks; }
-
-    public void setDespawnTicks(int despawnTicks) { this.despawnTicks = despawnTicks; }
 
     @Override
     public void spawn() {
         super.spawn();
-        if (despawnTicks > 0) scheduleRemove(despawnTicks, TimeUnit.SERVER_TICK);
+        scheduler().buildTask(this::remove).delay(TaskSchedule.tick(LIFE)).schedule();
     }
 
     @Override
     public void update(long time) {
-        if (++ticksSinceMergeCheck < MERGE_CHECK_INTERVAL_TICKS) return;
-        ticksSinceMergeCheck = 0;
-        mergeNearby();
+        super.update(time);
+        if (getAliveTicks() % 10 == 0 && !isRemoved() && getInstance() != null) join();
     }
 
-    private void mergeNearby() {
-        Instance instance = getInstance();
-        if (instance == null || isRemoved() || !isMergeable()) return;
-        instance.getEntityTracker().nearbyEntities(getPosition(), getMergeRange(),
-                EntityTracker.Target.ITEMS, other -> {
-                    if (other == this || other.isRemoved()) return;
-                    if (!(other instanceof ItemEntity item)) return;
-                    if (item.getInstance() != instance || !item.isMergeable()) return;
-                    ItemStack held = getItemStack();
-                    ItemStack absorbed = item.getItemStack();
-                    if (held.isAir() || absorbed.isAir() || !held.isSimilar(absorbed)) return;
-                    int total = held.amount() + absorbed.amount();
-                    if (total <= 0 || total > held.maxStackSize()) return;
-                    EntityItemMergeEvent event = new EntityItemMergeEvent(this, item,
-                            held.withAmount(total));
-                    EventDispatcher.callCancellable(event, () -> {
-                        setItemStack(event.getResult());
-                        item.remove();
-                    });
-                });
+    /** Takes in the stacks around it that are the same and still fit. */
+    private void join() {
+        for (var near : getInstance().getNearbyEntities(getPosition(), REACH)) {
+            if (near == this || near.isRemoved() || !(near instanceof ItemEntity other)) continue;
+            if (!other.isMergeable() && !(other instanceof DroppedItemEntity)) continue;
+            ItemStack mine = getItemStack(), theirs = other.getItemStack();
+            int both = mine.amount() + theirs.amount();
+            if (!mine.isSimilar(theirs) || both > mine.maxStackSize()) continue;
+            EntityItemMergeEvent merge = new EntityItemMergeEvent(this, other, mine.withAmount(both));
+            EventDispatcher.callCancellable(merge, () -> {
+                setItemStack(merge.getResult());
+                other.remove();
+            });
+        }
     }
 }

@@ -1,219 +1,145 @@
 package net.h2020.minestom;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.minestom.server.entity.Player;
 import net.minestom.server.inventory.Inventory;
-import net.minestom.server.inventory.InventoryType;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
-/**
- * The Bed Wars statistics and leaderboard menus, ported from HypixelRecreation's {@code GUIBedWarsStatistics}
- * and leaderboard screens. Everything reads local {@link Profiles} (profiles.yml), no external database.
- */
+/** A player's Bed Wars numbers, all together and by mode, and who leads in them. */
 public final class BedwarsStatsMenu {
 
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
-    private static final Map<Inventory, Map<Integer, Runnable>> MENUS =
-            new LinkedHashMap<Inventory, Map<Integer, Runnable>>();
-    private static final DecimalFormat RATIO = new DecimalFormat("#,##0.##");
+    private enum Board {
+        WINS("wins", "Wins", "Games won"),
+        FINAL_KILLS("final_kills", "Final Kills", "Enemies killed without a bed"),
+        BEDS_BROKEN("beds_broken", "Beds Broken", "Enemy beds destroyed"),
+        STAR("star", "Bed Wars Level", "Highest star");
+
+        final String stat, title, about;
+
+        Board(String stat, String title, String about) { this.stat = stat; this.title = title; this.about = about; }
+
+        static Board of(String stat) {
+            for (Board b : values()) if (b.stat.equalsIgnoreCase(stat)) return b;
+            return WINS;
+        }
+    }
+
+    private record ModePage(int slot, String id, String name) { }
+
+    private static final List<ModePage> MODES = List.of(new ModePage(19, "bedwars_eight_one", "Solo"),
+            new ModePage(21, "bedwars_eight_two", "Doubles"), new ModePage(23, "bedwars_four_three", "3v3v3v3"),
+            new ModePage(25, "bedwars_four_four", "4v4v4v4"), new ModePage(31, "bedwars_duel", "Duel"));
+
+    /** The lines of one icon: a caption and its value each, with gaps between the groups. */
+    private static final class Lines {
+        private final List<String> all = new ArrayList<>();
+
+        Lines count(String caption, int value) { return text(caption, "\u00a7a" + Profiles.commas(value)); }
+
+        /** A count with the place it holds on the server behind it. */
+        Lines placed(String caption, int value, Profiles.Profile of, Board board) {
+            int place = Profiles.leaderboardRank(of.uuid, board.stat);
+            return text(caption, "\u00a7a" + Profiles.commas(value) + (place > 0 ? " \u00a77(#" + Profiles.commas(place) + ")" : ""));
+        }
+
+        Lines ratio(String caption, int over, int under) {
+            return text(caption, "\u00a7a" + new DecimalFormat("#,##0.##").format(over / (double) Math.max(1, under)));
+        }
+
+        Lines text(String caption, String value) { all.add("\u00a77" + caption + ": " + value); return this; }
+
+        Lines gap() { all.add(""); return this; }
+
+        ItemStack on(String title) { return SettingsMenu.item(Material.PAPER, "\u00a7a" + title, all.toArray(String[]::new)); }
+    }
 
     private BedwarsStatsMenu() { }
 
-    public static boolean isMenu(Inventory inv) { return inv != null && MENUS.containsKey(inv); }
+    public static boolean isMenu(Inventory inv) { return inv != null && SettingsMenu.isMenu(inv); }
 
-    public static boolean click(Player p, Inventory inv, int slot) {
-        Map<Integer, Runnable> actions = MENUS.remove(inv);
-        if (actions == null) return false;
-        Runnable r = actions.get(slot);
-        if (r != null) r.run();
-        return true;
-    }
-
-    private static ItemStack item(Material m, String name, String... lore) {
-        ItemStack s = ItemStack.of(m).withCustomName(LEGACY.deserialize(name));
-        if (lore.length > 0) {
-            List<Component> ls = new ArrayList<Component>();
-            for (String l : lore) ls.add(LEGACY.deserialize(l));
-            s = s.withLore(ls);
-        }
-        return s;
-    }
-
-    private static Inventory menu(String title, int rows) {
-        InventoryType type = switch (rows) {
-            case 1 -> InventoryType.CHEST_1_ROW;
-            case 2 -> InventoryType.CHEST_2_ROW;
-            case 3 -> InventoryType.CHEST_3_ROW;
-            case 4 -> InventoryType.CHEST_4_ROW;
-            case 5 -> InventoryType.CHEST_5_ROW;
-            default -> InventoryType.CHEST_6_ROW;
-        };
-        Inventory inv = new Inventory(type, LEGACY.deserialize(title));
-        MENUS.put(inv, new LinkedHashMap<Integer, Runnable>());
-        return inv;
-    }
-
-    private static void put(Inventory inv, int slot, ItemStack stack, Runnable action) {
-        inv.setItemStack(slot, stack);
-        MENUS.get(inv).put(slot, action);
-    }
-
-    private static void fill(Inventory inv) {
-        ItemStack glass = ItemStack.of(Material.GRAY_STAINED_GLASS_PANE).withCustomName(Component.text(" "));
-        for (int i = 0; i < inv.getSize(); i++) if (inv.getItemStack(i).isAir()) inv.setItemStack(i, glass);
-    }
-
-    public static void open(Player p) { open(p, Profiles.get(p)); }
-
-    public static void open(Player p, Profiles.Profile pr) {
-        if (p == null || pr == null) return;
-        Inventory inv = menu("Bed Wars Statistics", 6);
-        int wins = pr.bwWins, losses = pr.bwLosses;
-        int games = wins + losses;
-        put(inv, 4, item(Material.PAPER, "\u00a7aOverall Statistics",
-                "\u00a77Star: " + BedwarsLevels.progress(pr.bwStar, pr.bwExp),
-                "\u00a77Coins: \u00a7e" + Profiles.commas(pr.bwCoins),
-                "",
-                "\u00a77Games Played: \u00a7a" + Profiles.commas(games),
-                "\u00a77Wins: \u00a7a" + Profiles.commas(wins) + rank(pr, "wins"),
-                "\u00a77Losses: \u00a7a" + Profiles.commas(losses),
-                "\u00a77W/L Ratio: \u00a7a" + RATIO.format(pr.wlr()),
-                "",
-                "\u00a77Beds Broken: \u00a7a" + Profiles.commas(pr.bwBedsBroken),
-                "\u00a77Beds Lost: \u00a7a" + Profiles.commas(pr.bwBedsLost),
-                "",
-                "\u00a77Kills: \u00a7a" + Profiles.commas(pr.bwKills),
-                "\u00a77Deaths: \u00a7a" + Profiles.commas(pr.bwDeaths),
-                "\u00a77Final Kills: \u00a7a" + Profiles.commas(pr.bwFinalKills) + rank(pr, "final_kills"),
-                "\u00a77Final Deaths: \u00a7a" + Profiles.commas(pr.bwFinalDeaths),
-                "\u00a77Final K/D Ratio: \u00a7a" + RATIO.format(pr.fkdr()),
-                "",
-                "\u00a77Winstreak: \u00a7a" + Profiles.commas(pr.bwWinStreak),
-                "\u00a77Best Winstreak: \u00a7a" + Profiles.commas(pr.bwBestWinStreak)), () -> { });
-
-        String[] ids = {"bedwars_eight_one", "bedwars_eight_two", "bedwars_four_three", "bedwars_four_four",
-                "bedwars_duel"};
-        String[] names = {"Solo", "Doubles", "3v3v3v3", "4v4v4v4", "Duel"};
-        int[] slots = {19, 21, 23, 25, 31};
-        for (int i = 0; i < ids.length; i++) {
-            final String modeId = ids[i];
-            final String modeName = names[i];
-            put(inv, slots[i], item(Material.PAPER, "\u00a7a" + modeName + " Statistics",
-                    "\u00a77Click to view " + modeName + " statistics!"),
-                    () -> MenuStyle.open(p, "bedwars-stats", modeMenu(p, pr, modeId, modeName)));
-        }
-        put(inv, 45, item(Material.GOLDEN_APPLE, "\u00a7aBed Wars Leaderboards",
-                "\u00a77View the top players on the server.", "",
-                "\u00a7eClick to view!"),
-                () -> MenuStyle.open(p, "bedwars-stats", leaderboardCategories(p)));
-        put(inv, 53, item(Material.ENDER_EYE, "\u00a7aDream Calendar",
-                "\u00a77This week's Dream mode rotation.", "",
-                "\u00a7eClick to view!"),
-                () -> MenuStyle.open(p, "dream-modes", DreamMenu.build()));
-        put(inv, 49, item(Material.BARRIER, "\u00a7cClose"), p::closeInventory);
-        fill(inv);
+    private static void show(Player p, Inventory inv) {
+        SettingsMenu.fill(inv, Material.GRAY_STAINED_GLASS_PANE);
         MenuStyle.open(p, "bedwars-stats", inv);
     }
 
-    private static Inventory modeMenu(Player p, Profiles.Profile pr, String modeId, String name) {
-        Inventory inv = menu(name + " Statistics", 4);
-        int[] m = pr.bwModes.get(modeId);
-        if (m == null) m = new int[Profiles.Profile.MODE_SIZE];
-        int games = m[Profiles.Profile.MODE_WINS] + m[Profiles.Profile.MODE_LOSSES];
-        double fkdr = m[Profiles.Profile.MODE_FINAL_DEATHS] > 0
-                ? (double) m[Profiles.Profile.MODE_FINAL_KILLS] / m[Profiles.Profile.MODE_FINAL_DEATHS]
-                : m[Profiles.Profile.MODE_FINAL_KILLS];
-        put(inv, 13, item(Material.PAPER, "\u00a7a" + name + " Statistics",
-                "\u00a77Games Played: \u00a7a" + Profiles.commas(games),
-                "",
-                "\u00a77Wins: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_WINS]),
-                "\u00a77Losses: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_LOSSES]),
-                "",
-                "\u00a77Beds Broken: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_BEDS_BROKEN]),
-                "\u00a77Beds Lost: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_BEDS_LOST]),
-                "",
-                "\u00a77Kills: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_KILLS]),
-                "\u00a77Deaths: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_DEATHS]),
-                "\u00a77Final Kills: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_FINAL_KILLS]),
-                "\u00a77Final Deaths: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_FINAL_DEATHS]),
-                "\u00a77Final K/D Ratio: \u00a7a" + RATIO.format(fkdr),
-                "",
-                "\u00a77Winstreak: \u00a7a" + Profiles.commas(m[Profiles.Profile.MODE_WINSTREAK])), () -> { });
-        put(inv, 31, item(Material.ARROW, "\u00a77Back"), () -> open(p, pr));
-        fill(inv);
-        return inv;
+    private static void link(Inventory inv, int slot, Material icon, String title, String about, java.util.function.Consumer<Player> to) {
+        SettingsMenu.put(inv, slot, SettingsMenu.item(icon, "\u00a7a" + title, "\u00a77" + about, "", "\u00a7eClick to view!"),
+                (p, click) -> to.accept(p));
     }
 
-    private static Inventory leaderboardCategories(Player p) {
-        Inventory inv = menu("Bed Wars Leaderboards", 4);
-        String[][] cats = {
-                {"wins", "\u00a7aWins", "Total wins"},
-                {"final_kills", "\u00a7aFinal Kills", "Final kills"},
-                {"beds_broken", "\u00a7aBeds Broken", "Beds destroyed"},
-                {"star", "\u00a7aBed Wars Level", "Star level"}
-        };
-        int[] slots = {10, 12, 14, 16};
-        for (int i = 0; i < cats.length; i++) {
-            final String stat = cats[i][0];
-            put(inv, slots[i], item(Material.PAPER, cats[i][1], "\u00a77" + cats[i][2], "",
-                    "\u00a7eClick to view top players!"),
-                    () -> MenuStyle.open(p, "bedwars-stats", leaderboardTop(p, stat)));
-        }
-        put(inv, 31, item(Material.ARROW, "\u00a77Back"), () -> open(p));
-        put(inv, 35, item(Material.BARRIER, "\u00a7cClose"), p::closeInventory);
-        fill(inv);
-        return inv;
+    public static void open(Player p) { if (p != null) open(p, Profiles.get(p)); }
+
+    /** The numbers of somebody, who need not be the one looking at them. */
+    public static void open(Player viewer, Profiles.Profile of) {
+        if (viewer == null || of == null) return;
+        Inventory inv = SettingsMenu.menu("Bed Wars Statistics", 6);
+        SettingsMenu.put(inv, 4, new Lines()
+                .text("Star", BedwarsLevels.progress(of.bwStar, of.bwExp))
+                .text("Coins", "\u00a7e" + Profiles.commas(of.bwCoins)).gap()
+                .count("Games Played", of.bwWins + of.bwLosses)
+                .placed("Wins", of.bwWins, of, Board.WINS).count("Losses", of.bwLosses).ratio("W/L Ratio", of.bwWins, of.bwLosses).gap()
+                .placed("Beds Broken", of.bwBedsBroken, of, Board.BEDS_BROKEN).count("Beds Lost", of.bwBedsLost).gap()
+                .count("Kills", of.bwKills).count("Deaths", of.bwDeaths)
+                .placed("Final Kills", of.bwFinalKills, of, Board.FINAL_KILLS).count("Final Deaths", of.bwFinalDeaths)
+                .ratio("Final K/D Ratio", of.bwFinalKills, of.bwFinalDeaths).gap()
+                .count("Winstreak", of.bwWinStreak).count("Best Winstreak", of.bwBestWinStreak)
+                .on("Overall Statistics"), null);
+        for (ModePage m : MODES)
+            link(inv, m.slot, Material.PAPER, m.name + " Statistics", "The same for " + m.name + " alone.", p -> openMode(p, of, m));
+        link(inv, 45, Material.GOLDEN_APPLE, "Bed Wars Leaderboards", "The best players of this server.", BedwarsStatsMenu::openBoards);
+        link(inv, 53, Material.ENDER_EYE, "Dream Calendar", "Which Dream mode is on, and when.", DreamMenu::open);
+        SettingsMenu.close(inv, 49);
+        show(viewer, inv);
     }
 
-    public static void openLeaderboard(Player p, String stat) {
-        if (p == null) return;
-        MenuStyle.open(p, "bedwars-stats", leaderboardTop(p, stat == null ? "wins" : stat));
+    private static void openMode(Player viewer, Profiles.Profile of, ModePage mode) {
+        int[] n = of.bwModes.getOrDefault(mode.id, new int[Profiles.Profile.MODE_SIZE]);
+        int wins = n[Profiles.Profile.MODE_WINS], losses = n[Profiles.Profile.MODE_LOSSES];
+        int finals = n[Profiles.Profile.MODE_FINAL_KILLS], finalDeaths = n[Profiles.Profile.MODE_FINAL_DEATHS];
+        Inventory inv = SettingsMenu.menu(mode.name + " Statistics", 4);
+        SettingsMenu.put(inv, 13, new Lines()
+                .count("Games Played", wins + losses).count("Wins", wins).count("Losses", losses).ratio("W/L Ratio", wins, losses).gap()
+                .count("Beds Broken", n[Profiles.Profile.MODE_BEDS_BROKEN]).count("Beds Lost", n[Profiles.Profile.MODE_BEDS_LOST]).gap()
+                .count("Kills", n[Profiles.Profile.MODE_KILLS]).count("Deaths", n[Profiles.Profile.MODE_DEATHS])
+                .count("Final Kills", finals).count("Final Deaths", finalDeaths).ratio("Final K/D Ratio", finals, finalDeaths).gap()
+                .count("Winstreak", n[Profiles.Profile.MODE_WINSTREAK])
+                .on(mode.name + " Statistics"), null);
+        SettingsMenu.back(inv, 31, "Bed Wars Statistics", p -> open(p, of));
+        show(viewer, inv);
     }
 
-    private static Inventory leaderboardTop(Player p, String stat) {
-        Inventory inv = menu("Bed Wars Leaderboards", 6);
-        List<Profiles.TopEntry> top = Profiles.top(stat, 10);
+    private static void openBoards(Player viewer) {
+        Inventory inv = SettingsMenu.menu("Bed Wars Leaderboards", 4);
         int slot = 10;
-        for (int i = 0; i < top.size() && slot < 44; i++) {
-            Profiles.TopEntry t = top.get(i);
-            if (slot % 9 == 8) slot += 2;
-            String color = i == 0 ? "\u00a76" : i == 1 ? "\u00a77" : i == 2 ? "\u00a7c" : "\u00a7a";
-            put(inv, slot, item(Material.PLAYER_HEAD,
-                    color + "#" + (i + 1) + " " + t.name(),
-                    "\u00a77" + statLabel(stat) + ": \u00a7e" + Profiles.commas(t.value())), () -> { });
-            slot++;
+        for (Board b : Board.values()) {
+            link(inv, slot, Material.PAPER, b.title, b.about, p -> openLeaderboard(p, b.stat));
+            slot += 2;
         }
-        if (top.isEmpty()) {
-            put(inv, 22, item(Material.PAPER, "\u00a7cNo players ranked yet",
-                    "\u00a77Play Bed Wars to appear here!"), () -> { });
-        }
-        put(inv, 45, item(Material.ARROW, "\u00a77Back"),
-                () -> MenuStyle.open(p, "bedwars-stats", leaderboardCategories(p)));
-        put(inv, 49, item(Material.BARRIER, "\u00a7cClose"), p::closeInventory);
-        fill(inv);
-        return inv;
+        SettingsMenu.back(inv, 31, "Bed Wars Statistics", BedwarsStatsMenu::open);
+        SettingsMenu.close(inv, 35);
+        show(viewer, inv);
     }
 
-    private static String statLabel(String stat) {
-        return switch (stat == null ? "wins" : stat.toLowerCase(java.util.Locale.ROOT)) {
-            case "final_kills" -> "Final Kills";
-            case "beds_broken" -> "Beds Broken";
-            case "star" -> "Star";
-            case "kills" -> "Kills";
-            default -> "Wins";
-        };
-    }
-
-    private static String rank(Profiles.Profile pr, String stat) {
-        int r = Profiles.leaderboardRank(pr.uuid, stat);
-        return r > 0 ? " \u00a77(#" + Profiles.commas(r) + ")" : "";
+    /** The ten best in one of the boards; wins when there is none of that name. */
+    public static void openLeaderboard(Player viewer, String stat) {
+        if (viewer == null) return;
+        Board board = Board.of(stat);
+        Inventory inv = SettingsMenu.menu("Bed Wars Leaderboards", 6);
+        List<Profiles.TopEntry> best = Profiles.top(board.stat, 10);
+        for (int i = 0; i < best.size(); i++) {
+            String medal = switch (i) { case 0 -> "\u00a76"; case 1 -> "\u00a77"; case 2 -> "\u00a7c"; default -> "\u00a7a"; };
+            // seven to a row, from the second column on
+            SettingsMenu.put(inv, 10 + i / 7 * 9 + i % 7, SettingsMenu.item(Material.PLAYER_HEAD, medal + "#" + (i + 1) + " " + best.get(i).name(),
+                    "\u00a77" + board.title + ": \u00a7e" + Profiles.commas(best.get(i).value())), null);
+        }
+        if (best.isEmpty()) SettingsMenu.put(inv, 22, SettingsMenu.item(Material.PAPER, "\u00a7cNobody is listed yet",
+                "\u00a77Win a game of Bed Wars to be the first."), null);
+        SettingsMenu.back(inv, 45, "Bed Wars Leaderboards", BedwarsStatsMenu::openBoards);
+        SettingsMenu.close(inv, 49);
+        show(viewer, inv);
     }
 }

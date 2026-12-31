@@ -94,7 +94,16 @@ public final class SettingsMenu {
         if (action != null) MENUS.get(inv).put(slot, action);
     }
 
-    private static void fill(Inventory inv, Material pane) {
+    /** The two buttons most menus end with. */
+    static void close(Inventory inv, int slot) {
+        put(inv, slot, item(Material.BARRIER, "\u00a7cClose"), (pl, type) -> pl.closeInventory());
+    }
+
+    static void back(Inventory inv, int slot, String to, java.util.function.Consumer<Player> open) {
+        put(inv, slot, item(Material.ARROW, "\u00a7aGo Back", "\u00a77To " + to), (pl, type) -> open.accept(pl));
+    }
+
+    static void fill(Inventory inv, Material pane) {
         ItemStack glass = ItemStack.of(pane).withCustomName(Component.text(" "));
         for (int i = 0; i < inv.getSize(); i++) if (inv.getItemStack(i).isAir()) inv.setItemStack(i, glass);
     }

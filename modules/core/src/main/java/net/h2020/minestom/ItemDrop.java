@@ -1,111 +1,60 @@
 package net.h2020.minestom;
 
-import net.kyori.adventure.text.Component;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Player;
 import net.minestom.server.event.Event;
-import net.minestom.server.event.EventDispatcher;
 import net.minestom.server.event.EventNode;
 import net.minestom.server.event.inventory.InventoryCloseEvent;
 import net.minestom.server.event.item.ItemDropEvent;
-import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.utils.time.TimeUnit;
 
-import java.time.Duration;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Player item drops, following HypixelRecreation's VRI {@code ItemDrop}/{@code ItemDropPhysics} and the Bed Wars
- * {@code ActionGamePlayerEvent} drop listener. Minestom fires {@link ItemDropEvent} and removes the held stack, but
- * spawns no entity: this listener spawns a real {@link DroppedItemEntity}.
- *
- * <p>1.8 {@code EntityHuman.a}: spawn at eye - 0.3, thrown 0.3 blocks/tick along the look with the random spread,
- * 40-tick pickup delay. The player's own inventory close is the one cursor case Minestom misses (container closes
- * already drop through {@code AbstractInventory.removeViewer}); it is routed through {@link ItemDropEvent} here too.
- */
+/** Throws what a player drops into the world, as 1.8 does. Minestom only takes it out of the hand and asks. */
 public final class ItemDrop {
 
-    public static final int PICKUP_DELAY_TICKS = 40;
-    private static final double TICKS_PER_SECOND = 20.0;
-    private static final double THROW_EYE_OFFSET = 0.3;
-    private static final double THROW_SPEED = 0.3;
-    private static final double THROW_UPWARDS = 0.1;
-    private static final double THROW_SPREAD = 0.02;
-    private static final double THROW_VERTICAL_SPREAD = 0.1;
+    /** Ticks before anybody can pick up what was thrown. */
+    private static final int DELAY = 40;
 
     private ItemDrop() { }
 
     public static void install(EventNode<Event> events, Games games) {
-        events.addListener(InventoryCloseEvent.class, e -> {
-            // containers drop the cursor natively (removeViewer); only the player's own screen leaks it
-            var inventory = e.getPlayer().getInventory();
-            if (e.getInventory() != inventory) return;
-            ItemStack cursor = inventory.getCursorItem();
-            if (cursor.isAir()) return;
-            inventory.setCursorItem(ItemStack.AIR);
-            ItemDropEvent drop = new ItemDropEvent(e.getPlayer(), cursor);
-            EventDispatcher.call(drop);
-            if (drop.isCancelled()) inventory.setCursorItem(cursor);
+        events.addListener(ItemDropEvent.class, drop -> {
+            Player p = drop.getPlayer();
+            if (drop.isCancelled()) return;
+            if (p.getInstance() == null || drop.getItemStack().isAir() || refused(p, drop.getItemStack(), games)) drop.setCancelled(true);
+            else toss(p, drop.getItemStack());
         });
-        events.addListener(ItemDropEvent.class, e -> {
-            if (e.isCancelled()) return;
-            Player player = e.getPlayer();
-            ItemStack stack = e.getItemStack();
-            if (player == null || stack == null || stack.isAir()) {
-                e.setCancelled(true);
-                return;
-            }
-            Instance instance = player.getInstance();
-            if (instance == null || !mayDrop(player, stack, games)) {
-                e.setCancelled(true);
-                return;
-            }
-            spawn(instance, player.getPosition(), player.getEyeHeight(), stack);
+        events.addListener(InventoryCloseEvent.class, close -> {
+            // a chest drops what the cursor held by itself, the player's own inventory keeps it
+            var own = close.getPlayer().getInventory();
+            ItemStack held = own.getCursorItem();
+            if (close.getInventory() != own || held.isAir()) return;
+            if (close.getPlayer().dropItem(held)) own.setCursorItem(ItemStack.AIR);
         });
     }
 
-    /** Lobby menu items are never droppable; game rules (Bed Wars tools/spectators) deny through {@link LatticeGame}. */
-    private static boolean mayDrop(Player player, ItemStack stack, Games games) {
-        if (Lobby.isInLobby(player)
-                && (LobbyItems.isLobbyItem(stack) || Cosmetics.isCosmeticItem(stack))) return false;
-        Games registry = games != null ? games : Games.current();
-        Object running = registry == null || player.getInstance() == null ? null
-                : registry.gameAt(player.getInstance());
-        if (running instanceof LatticeGame rule) {
-            String denial = rule.itemDropDenial(player, stack);
-            if (denial != null) {
-                if (!denial.isEmpty()) player.sendMessage(Component.text(denial));
-                return false;
-            }
-        }
-        return true;
+    private static boolean refused(Player p, ItemStack stack, Games games) {
+        if (Lobby.isInLobby(p) && (LobbyItems.isLobbyItem(stack) || Cosmetics.isCosmeticItem(stack))) return true;
+        Games running = games == null ? Games.current() : games;
+        if (running == null || !(running.gameAt(p.getInstance()) instanceof LatticeGame game)) return false;
+        String why = game.itemDropDenial(p, stack);
+        if (why != null && !why.isEmpty()) p.sendMessage(why);
+        return why != null;
     }
 
-    /** Spawn a player-attributed drop: 1.8 throw velocity is per-tick, Minestom's velocity is blocks/second. */
-    public static DroppedItemEntity spawn(Instance instance, Pos at, double eyeHeight, ItemStack stack) {
-        Pos position = new Pos(at.x(), at.y() + eyeHeight - THROW_EYE_OFFSET, at.z(), at.yaw(), at.pitch());
+    /** From just below the eyes along the look, a little upwards, and never twice quite the same way. */
+    private static void toss(Player p, ItemStack stack) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        Pos eyes = p.getPosition().add(0, p.getEyeHeight() - 0.3, 0);
+        double turn = random.nextDouble(2 * Math.PI), aside = random.nextDouble(0.02);
+        Vec perTick = eyes.direction().mul(0.3)
+                .add(aside * Math.cos(turn), 0.1 + (random.nextDouble() - random.nextDouble()) * 0.1, aside * Math.sin(turn));
         DroppedItemEntity item = new DroppedItemEntity(stack);
-        item.setPickupDelay(Duration.of(PICKUP_DELAY_TICKS, TimeUnit.SERVER_TICK));
-        item.setInstance(instance, position);
-        item.setVelocity(throwVelocity(at.yaw(), at.pitch()).mul(TICKS_PER_SECOND));
-        return item;
-    }
-
-    /** The 1.8 throw vector (blocks/tick) for a yaw/pitch, with the two random spreads EntityHuman.a applies. */
-    static Vec throwVelocity(float yaw, float pitch) {
-        double yawRad = Math.toRadians(yaw);
-        double pitchRad = Math.toRadians(pitch);
-        var rnd = ThreadLocalRandom.current();
-        double vx = -Math.sin(yawRad) * Math.cos(pitchRad) * THROW_SPEED;
-        double vz = Math.cos(yawRad) * Math.cos(pitchRad) * THROW_SPEED;
-        double vy = -Math.sin(pitchRad) * THROW_SPEED + THROW_UPWARDS;
-        double angle = rnd.nextFloat() * Math.PI * 2;
-        double scatter = THROW_SPREAD * rnd.nextFloat();
-        vx += Math.cos(angle) * scatter;
-        vy += (rnd.nextFloat() - rnd.nextFloat()) * THROW_VERTICAL_SPREAD;
-        vz += Math.sin(angle) * scatter;
-        return new Vec(vx, vy, vz);
+        item.setPickupDelay(DELAY, TimeUnit.SERVER_TICK);
+        item.setInstance(p.getInstance(), eyes);
+        item.setVelocity(perTick.mul(20)); // blocks a second
     }
 }

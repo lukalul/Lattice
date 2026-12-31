@@ -2,93 +2,59 @@ package net.h2020.minestom;
 
 import java.text.DecimalFormat;
 
-/**
- * Bed Wars star, experience and prestige formatting, ported from HypixelRecreation's {@code BedwarsLevelUtil}
- * plus the prestige colour bands. Levels run 0..99 in each prestige; the per-level XP cost is 500, 1000, 2000,
- * 3500 then 5000.
- */
+/** Bed Wars experience and stars. Every hundred stars the first four are cheap again. */
 public final class BedwarsLevels {
 
-    private static final DecimalFormat FORMAT = new DecimalFormat("#,###.#");
-    private static final char STAR = '\u2735';
+    /** What the first four stars of a hundred cost; each one after them costs {@link #REST}. */
+    private static final int[] FIRST = {500, 1000, 2000, 3500};
+    private static final int REST = 5000;
+    private static final int FIRST_SUM = 7000;
+    private static final int HUNDRED = FIRST_SUM + (100 - FIRST.length) * REST;
 
     private BedwarsLevels() { }
 
-    /** XP needed to go from {@code level} to {@code level + 1}. */
-    public static int expForLevel(int level) {
-        int multiplier = level % 100;
-        if (multiplier > 5) multiplier = 5;
-        return switch (multiplier) {
-            case 0 -> 500;
-            case 1 -> 1000;
-            case 2 -> 2000;
-            case 3 -> 3500;
-            default -> 5000;
-        };
+    /** Experience from this star to the next. */
+    public static int expForLevel(int star) {
+        int within = Math.floorMod(star, 100);
+        return within < FIRST.length ? FIRST[within] : REST;
     }
 
-    /** Total XP needed to reach {@code level}. */
-    public static long totalExpForLevel(int level) {
-        long total = 0;
-        for (int i = 0; i < level; i++) total += expForLevel(i);
+    /** Experience from nothing to this star. */
+    public static long totalExpForLevel(int star) {
+        if (star <= 0) return 0;
+        long total = (long) (star / 100) * HUNDRED;
+        int within = star % 100;
+        if (within >= FIRST.length) return total + FIRST_SUM + (long) (within - FIRST.length) * REST;
+        for (int i = 0; i < within; i++) total += FIRST[i];
         return total;
     }
 
-    public static int levelForExp(long experience) {
-        int level = 0;
-        long total = 0;
-        long left = Math.max(0, experience);
-        while (left >= expForLevel(level)) {
-            left -= expForLevel(level);
-            total += expForLevel(level);
-            level++;
+    public static int levelForExp(long exp) {
+        if (exp <= 0) return 0;
+        int star = (int) (exp / HUNDRED) * 100;
+        long left = exp % HUNDRED;
+        if (left >= FIRST_SUM) return star + FIRST.length + (int) ((left - FIRST_SUM) / REST);
+        for (int cost : FIRST) {
+            if (left < cost) break;
+            left -= cost;
+            star++;
         }
-        return level;
+        return star;
     }
 
-    public static int progressIntoLevel(long experience) {
-        int level = levelForExp(experience);
-        return (int) Math.max(0, experience - totalExpForLevel(level));
+    /** 999.5 stays as it is, 1234.5 becomes 1.2k. */
+    public static String suffix(double amount) {
+        DecimalFormat one = new DecimalFormat("#,##0.#");
+        return amount < 1000 ? one.format(amount) : one.format(amount / 1000) + "k";
     }
 
-    public static int expForExperience(long experience) {
-        return expForLevel(levelForExp(experience));
-    }
+    private static String star(int star) { return HypixelFormat.bedwarsStarColor(star) + star + "\u2735"; }
 
-    /** HR's BedwarsLevelUtil.suffix: 999.5, 1.2k. */
-    public static String suffix(double value) {
-        if (value < 1000) return FORMAT.format(value);
-        return FORMAT.format(value / 1000) + "k";
-    }
+    /** In front of a name in chat, with a space after it. */
+    public static String prefix(int star) { return "\u00a77[" + star(star) + "\u00a77] "; }
 
-    /** Prestige colour code (section sign + hex letter) for a star level. */
-    public static String prestigeColor(int star) {
-        int prestige = Math.max(0, star) / 100;
-        return switch (prestige % 10) {
-            case 0 -> "\u00a77";   // stone
-            case 1 -> "\u00a7f";   // iron
-            case 2 -> "\u00a76";   // gold
-            case 3 -> "\u00a7b";   // diamond
-            case 4 -> "\u00a72";   // emerald
-            case 5 -> "\u00a73";   // aqua
-            case 6 -> "\u00a75";   // dark purple
-            case 7 -> "\u00a7d";   // pink
-            case 8 -> "\u00a79";   // blue
-            default -> "\u00a7c";  // red
-        };
-    }
-
-    public static String star(int level) {
-        return prestigeColor(level) + level + STAR;
-    }
-
-    /** The lobby / in-game chat prefix: §7[§b12✫§7]. */
-    public static String prefix(int level) {
-        return "\u00a77[" + star(level) + "\u00a77] ";
-    }
-
-    /** "§b12✫ §7(450/2000)" */
-    public static String progress(int level, int exp) {
-        return star(level) + " \u00a77(" + exp + "/" + expForLevel(level) + ")";
+    /** The star and how far it is to the next one. */
+    public static String progress(int star, int exp) {
+        return star(star) + " \u00a77(" + exp + "/" + expForLevel(star) + ")";
     }
 }

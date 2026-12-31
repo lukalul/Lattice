@@ -1,6 +1,5 @@
 package net.h2020.minestom;
 
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
 import net.minestom.server.entity.GameMode;
 import net.minestom.server.entity.ItemEntity;
@@ -9,77 +8,54 @@ import net.minestom.server.event.Event;
 import net.minestom.server.event.EventNode;
 import net.minestom.server.event.item.PickupItemEvent;
 import net.minestom.server.item.ItemStack;
+import net.minestom.server.sound.SoundEvent;
 import net.minestom.server.tag.Tag;
 
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Event-driven item pickup, following HypixelRecreation's VRI {@code ItemPickup}.
- *
- * <p>Minestom fires {@link PickupItemEvent} when a living entity's pickup scan touches a pickable item, sends the
- * collect packet and removes the entity, but never puts the stack into an inventory. This listener adds the stack
- * and cancels when the pickup must not happen, so the item entity stays on the ground. Pickup delay is already part
- * of {@link ItemEntity#isPickable()}; the explicit guard keeps manually dispatched events honest as well.
+ * Puts an item a player walks over into the inventory. Minestom finds it and takes it out of the world unless the event is
+ * cancelled; the stack itself is ours to hand over. One that does not fit whole stays where it is.
  */
 public final class ItemPickup {
 
-    private static final Tag<String> FORGE_TEAM = Tag.String("bw_forge");
+    /** On what a team's forge made: the team, so that it can be shared out. */
+    private static final Tag<String> FORGE = Tag.String("bw_forge");
+    private static final double HEARD = 16;
 
     private ItemPickup() { }
 
-    public static void install(EventNode<Event> node, Games games) {
-        node.addListener(PickupItemEvent.class, e -> {
-            if (!(e.getLivingEntity() instanceof Player player)) return;
-            if (player.isDead() || player.getGameMode() == GameMode.SPECTATOR) {
-                e.setCancelled(true);
+    public static void install(EventNode<Event> events, Games games) {
+        events.addListener(PickupItemEvent.class, event -> {
+            if (!(event.getLivingEntity() instanceof Player p)) return;
+            ItemEntity item = event.getItemEntity();
+            LatticeGame game = games.gameAt(p.getInstance()) instanceof LatticeGame g ? g : null;
+            if (!may(p, item, game) || !p.getInventory().addItemStack(event.getItemStack())) {
+                event.setCancelled(true);
                 return;
             }
-            ItemEntity item = e.getItemEntity();
-            // Minestom's pickup scan is instance-wide: a player must not pull items from another world/instance
-            if (item.getInstance() != player.getInstance()) {
-                e.setCancelled(true);
-                return;
-            }
-            if (item.getTimeSinceSpawn() < item.getPickupDelay()) {
-                e.setCancelled(true);
-                return;
-            }
-            Object runningGame = games.gameAt(player.getInstance());
-            if (runningGame instanceof LatticeGame rule && !rule.canPickupItem(player)) {
-                e.setCancelled(true);
-                return;
-            }
-            ItemStack stack = e.getItemStack();
-            if (stack == null || stack.isAir() || stack.amount() <= 0) {
-                e.setCancelled(true);
-                return;
-            }
-            // Swofty's approach: the boolean addItemStack is all-or-nothing; cancelling keeps the whole stack
-            if (!player.getInventory().addItemStack(stack)) {
-                e.setCancelled(true);
-                return;
-            }
-            String forgeTeam = item.getTag(FORGE_TEAM);
-            if (runningGame instanceof LatticeGame ruleGame) {
-                if (forgeTeam != null) ruleGame.onForgeItemPicked(player, stack, forgeTeam);
-                ItemPickupHook.fire(player, stack.material(), ruleGame);
-            }
-            playPickupSound(player, item);
+            pop(item);
+            if (game == null) return;
+            String team = item.getTag(FORGE);
+            if (team != null) game.onForgeItemPicked(p, event.getItemStack(), team);
+            ItemPickupHook.fire(p, event.getItemStack().material(), game);
         });
     }
 
-    /** 1.8 {@code random.pop}: entity.item.pickup, 0.2 volume, ((rand - rand) * 0.7 + 1) * 2 pitch. */
-    private static void playPickupSound(Player player, ItemEntity item) {
-        try {
-            if (player.getInstance() == null) return;
-            var rnd = ThreadLocalRandom.current();
-            float pitch = ((rnd.nextFloat() - rnd.nextFloat()) * 0.7f + 1.0f) * 2.0f;
-            Sound pop = Sound.sound(Key.key("minecraft:entity.item.pickup"), Sound.Source.PLAYER, 0.2f, pitch);
-            var pos = item.getPosition();
-            for (Player viewer : player.getInstance().getPlayers()) {
-                if (viewer.getPosition().distance(pos) <= 16.0)
-                    viewer.playSound(pop, pos.x(), pos.y(), pos.z());
-            }
-        } catch (Throwable ignored) { }
+    private static boolean may(Player p, ItemEntity item, LatticeGame game) {
+        ItemStack stack = item.getItemStack();
+        return !p.isDead() && p.getGameMode() != GameMode.SPECTATOR
+                && p.getInstance() != null && p.getInstance() == item.getInstance()
+                && item.getTimeSinceSpawn() >= item.getPickupDelay()
+                && !stack.isAir() && (game == null || game.canPickupItem(p));
+    }
+
+    private static void pop(ItemEntity item) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        float pitch = 2 + 1.4f * (random.nextFloat() - random.nextFloat());
+        Sound sound = Sound.sound(SoundEvent.ENTITY_ITEM_PICKUP, Sound.Source.PLAYER, 0.2f, pitch);
+        var at = item.getPosition();
+        for (Player near : item.getInstance().getPlayers())
+            if (near.getPosition().distanceSquared(at) <= HEARD * HEARD) near.playSound(sound, at.x(), at.y(), at.z());
     }
 }

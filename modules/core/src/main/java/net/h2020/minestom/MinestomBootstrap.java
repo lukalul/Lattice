@@ -331,8 +331,7 @@ public final class MinestomBootstrap {
                 .delay(net.minestom.server.timer.TaskSchedule.seconds(1))
                 .repeat(net.minestom.server.timer.TaskSchedule.seconds(30)).schedule();
 
-        // spark profiler (HypixelRecreation's spark-minestom integration): /spark, /spark health, /spark profiler,
-        // /spark tickmonitor, ...; the platform hooks Minestom's scheduler for ticks and global events for tick timing
+        // the spark profiler: /spark, /spark health, /spark profiler, /spark tickmonitor, ...
         if (LatticeConfig.get().spark) {
             try {
                 net.h2020.spark.Spark.enable(java.nio.file.Files.createTempDirectory("spark"));
@@ -366,8 +365,6 @@ public final class MinestomBootstrap {
             }
             if (MapSelectorMenu.isMenu(inv)) { MapSelectorMenu.click(event.getPlayer(), inv, event.getSlot()); return; }
             if (SettingsMenu.isMenu(inv)) { SettingsMenu.click(event.getPlayer(), inv, event.getSlot(), event.getClickType()); return; }
-            if (BedwarsStatsMenu.isMenu(inv)) { BedwarsStatsMenu.click(event.getPlayer(), inv, event.getSlot()); return; }
-            if (DreamMenu.isMenu(inv)) { DreamMenu.click(event.getPlayer(), inv, event.getSlot()); return; }
             if (LobbyMenus.isMenu(inv)) LobbyMenus.click(event.getPlayer(), inv, event.getSlot());
         });
 

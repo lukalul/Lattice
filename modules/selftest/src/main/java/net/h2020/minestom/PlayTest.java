@@ -71,6 +71,7 @@ final class PlayTest {
                         case "holograms" -> SeenTest.holograms();
                         case "hurt" -> SeenTest.hurt();
                         case "worlds" -> SeenTest.worlds();
+                        case "pages" -> SeenTest.pages();
                         case "memory" -> memory();
                         case "load" -> load();
                         default -> check(false, "unknown part " + part);

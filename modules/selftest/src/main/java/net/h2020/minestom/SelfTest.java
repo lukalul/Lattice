@@ -520,7 +520,7 @@ public final class SelfTest {
                         .module(io.github.term4.polyp.mechanics.projectile.ProjectileSystem.class);
         boolean polypFireballArmed = polypProjectiles != null
                 && polypProjectiles.armed(io.github.term4.polyp.mechanics.projectile.types.Fireball.KEY, null);
-        System.out.println("[selftest] polyp HR wiring: compat=" + compatSet + " fixes=" + fixesSet
+        System.out.println("[selftest] polyp wiring: compat=" + compatSet + " fixes=" + fixesSet
                 + " fixesSystem=" + fixesInstalled + " vri=" + vriInstalled
                 + " fireballArmed=" + polypFireballArmed
                 + " (expect true, true, true, true, true)");
@@ -580,7 +580,7 @@ public final class SelfTest {
         net.minestom.server.event.EventDispatcher.callCancellable(pickupEv, pItem::remove);
         boolean eventPicked = !pickupEv.isCancelled() && pItem.isRemoved()
                 && Shop.count(pinv, net.minestom.server.item.Material.IRON_INGOT) == 3;
-        // partial room is not enough: Swofty's boolean addItemStack is all-or-nothing, so the whole stack stays
+        // partial room is not enough: a stack is taken whole or not at all
         pinv.clear();
         for (int i = 0; i < pinv.getInnerSize(); i++)
             pinv.setItemStack(i, net.minestom.server.item.ItemStack.of(
@@ -1306,7 +1306,7 @@ public final class SelfTest {
                     + " saturation=" + respBot.entity().getFoodSaturation() + " default=" + foodDefault
                     + " stable=" + foodStable + " noExhaustion=" + noExhaustion
                     + " (expect 20, 5.0, true, true, true)");
-            // HypixelRecreation's Bed Wars drop guard: playing players cannot drop their tools; other items drop
+            // players in a game cannot drop their tools; other items drop
             respBot.entity().getInventory().clear();
             respBot.entity().setHeldItemSlot((byte) 0);
             respBot.entity().getInventory().setItemStack(0, net.minestom.server.item.ItemStack.of(
@@ -1718,7 +1718,7 @@ public final class SelfTest {
                     instanceof net.minestom.server.inventory.Inventory si ? si : null;
             boolean statsMenuOpen = statsInv != null && BedwarsStatsMenu.isMenu(statsInv)
                     && BedwarsCommands.topText("wins").startsWith("Bed Wars top wins");
-            if (statsInv != null) BedwarsStatsMenu.click(killerBot.entity(), statsInv, 49);
+            if (statsInv != null) SettingsMenu.click(killerBot.entity(), statsInv, 49);
             System.out.println("[selftest] bedwars stats menu: opened=" + statsMenuOpen
                     + " top='" + BedwarsCommands.topText("wins").substring(0,
                             Math.min(40, BedwarsCommands.topText("wins").length())) + "' (expect true)");
@@ -1733,7 +1733,7 @@ public final class SelfTest {
             BedwarsDreamRotation.RotationEntry dr2 = BedwarsDreamRotation.current(dreamDate);
             boolean rotationSame = dr1.mode().equals(dr2.mode());
             boolean dreamRegistered = GameModes.byId(dr1.mode().modeId()) != null;
-            boolean calendarMenu = DreamMenu.isMenu(DreamMenu.build());
+            boolean calendarMenu = SettingsMenu.isMenu(DreamMenu.build());
             System.out.println("[selftest] dream rotation: mode=" + dr1.mode().displayName()
                     + " same=" + rotationSame + " upcoming=" + BedwarsDreamRotation.upcoming(dreamDate, 7).size()
                     + " registered=" + dreamRegistered + " menu=" + calendarMenu

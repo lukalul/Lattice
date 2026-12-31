@@ -2,68 +2,57 @@ package net.h2020.minestom;
 
 import net.minestom.server.item.Material;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAdjusters;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Random;
+import java.util.stream.IntStream;
 
-/** Weekly Dream mode rotation, ported from HypixelRecreation's BedWarsDreamRotation (Mondays, seeded shuffle). */
+/**
+ * Which Dream mode is on this week. Nothing is stored: the mode follows from the date, so every server agrees.
+ *
+ * <p>Weeks are counted in fives. Within a five each mode has one week; the stride through the list changes from one five
+ * to the next, and is never the one that would put the same mode at the end of a five and the start of the next.
+ */
 public final class BedwarsDreamRotation {
 
-    public record DreamMode(String displayName, String modeId, int teamSize, int teams, String description,
-                            Material icon) { }
+    public record DreamMode(String displayName, String modeId, int teamSize, int teams, String description, Material icon) { }
 
-    public record RotationEntry(DreamMode mode, LocalDate startsAt, LocalDate endsAt, int weekOffset) {
-        public boolean current() { return weekOffset == 0; }
+    /** One week of the calendar, from a Monday until the Monday after it. */
+    public record RotationEntry(DreamMode mode, LocalDate startsAt, boolean current) {
+        public LocalDate endsAt() { return startsAt.plusWeeks(1); }
     }
 
-    private static final LocalDate EPOCH_WEEK = LocalDate.of(2026, 1, 1)
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-
     private static final List<DreamMode> MODES = List.of(
-            new DreamMode("One Block", "bedwars_dream_one_block", 1, 8,
-                    "Every few seconds brings a new surprise! Fight for 5 minutes on random loot.", Material.STONE),
-            new DreamMode("Rush V2", "bedwars_dream_rush", 1, 8,
-                    "Everything is upgraded at the start! Fight to the death right away!", Material.ENDER_EYE),
-            new DreamMode("Swappage", "bedwars_dream_swappage", 1, 8,
-                    "Every few minutes two teams swap sides and inventories!", Material.ENDER_PEARL),
-            new DreamMode("Voidless", "bedwars_dream_voidless", 1, 8,
-                    "No longer can you be a victim of the Void!", Material.BEDROCK),
-            new DreamMode("Lucky V2", "bedwars_dream_lucky", 1, 8,
-                    "Find Lucky Blocks to earn a variety of events and effects, leading to total mayhem!",
-                    Material.GOLD_BLOCK));
+            solo("Voidless", "voidless", "There is ground below: nobody falls out of this world.", Material.BEDROCK),
+            solo("Lucky V2", "lucky", "Open Lucky Blocks and live with what comes out of them.", Material.GOLD_BLOCK),
+            solo("One Block", "one_block", "A new item every few seconds and five minutes to win with them.", Material.STONE),
+            solo("Rush V2", "rush", "All upgrades from the first second. Bridge and fight!", Material.ENDER_EYE),
+            solo("Swappage", "swappage", "Now and then two teams trade places and everything they carry.", Material.ENDER_PEARL));
 
     private BedwarsDreamRotation() { }
 
-    public static RotationEntry current(LocalDate date) { return entryFor(date, 0); }
-
-    public static RotationEntry entryFor(LocalDate date, int weekOffset) {
-        LocalDate weekStart = weekStart(date).plusWeeks(weekOffset);
-        DreamMode mode = modeForWeek(weekStart);
-        return new RotationEntry(mode, weekStart, weekStart.plusDays(7), weekOffset);
-    }
-
-    public static List<RotationEntry> upcoming(LocalDate date, int count) {
-        List<RotationEntry> out = new ArrayList<RotationEntry>();
-        for (int i = 0; i < count; i++) out.add(entryFor(date, i));
-        return out;
+    private static DreamMode solo(String name, String id, String about, Material icon) {
+        return new DreamMode(name, "bedwars_dream_" + id, 1, 8, about, icon);
     }
 
     public static List<DreamMode> modes() { return MODES; }
 
-    private static LocalDate weekStart(LocalDate date) {
-        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    public static RotationEntry current(LocalDate day) { return upcoming(day, 1).getFirst(); }
+
+    /** The week of this day and those after it. */
+    public static List<RotationEntry> upcoming(LocalDate day, int weeks) {
+        long now = week(day);
+        return IntStream.range(0, weeks).mapToObj(i -> new RotationEntry(modeOf(now + i), monday(now + i), i == 0)).toList();
     }
 
-    private static DreamMode modeForWeek(LocalDate weekStart) {
-        long week = ChronoUnit.WEEKS.between(EPOCH_WEEK, weekStart);
-        List<DreamMode> shuffled = new ArrayList<DreamMode>(MODES);
-        long seed = 0x6A09E667F3BCC909L ^ (week / MODES.size()) * 0x9E3779B97F4A7C15L;
-        Collections.shuffle(shuffled, new Random(seed));
-        return shuffled.get(Math.floorMod((int) week, shuffled.size()));
+    /** Day 0 of the epoch was a Thursday, three days after a Monday. */
+    private static long week(LocalDate day) { return Math.floorDiv(day.toEpochDay() + 3, 7); }
+
+    private static LocalDate monday(long week) { return LocalDate.ofEpochDay(week * 7 - 3); }
+
+    private static DreamMode modeOf(long week) {
+        int n = MODES.size();
+        long round = Math.floorDiv(week, n);
+        long stride = 1 + Math.floorMod(round, n - 2);
+        return MODES.get((int) Math.floorMod(Math.floorMod(week, n) * stride + round, n));
     }
 }

@@ -94,6 +94,108 @@ final class SeenTest {
         c.close();
     }
 
+    /** Statistics, Dream calendar and the compass in a game, page by page; levels and weeks; things on the ground. */
+    static void pages() throws Exception {
+        boolean levels = true;
+        long sum = 0;
+        for (int star = 0; star < 1200; star++) {
+            levels &= BedwarsLevels.totalExpForLevel(star) == sum && BedwarsLevels.levelForExp(sum) == star
+                    && (star == 0 || BedwarsLevels.levelForExp(sum - 1) == star - 1);
+            sum += BedwarsLevels.expForLevel(star);
+        }
+        check(levels && BedwarsLevels.levelForExp(487_000) == 100, "stars and experience agree up to 1200");
+        java.time.LocalDate day = java.time.LocalDate.of(2026, 12, 28);
+        var weeks = BedwarsDreamRotation.upcoming(day, 500);
+        boolean fair = weeks.getFirst().mode().modeId().equals("bedwars_dream_rush");
+        for (int i = 1; i < weeks.size(); i++) fair &= !weeks.get(i).mode().equals(weeks.get(i - 1).mode())
+                && weeks.get(i).startsAt().equals(weeks.get(i - 1).endsAt()) && weeks.get(i).startsAt().getDayOfWeek() == java.time.DayOfWeek.MONDAY;
+        for (int i = 1; i + 5 <= weeks.size(); i += 5)
+            fair &= weeks.subList(i, i + 5).stream().map(BedwarsDreamRotation.RotationEntry::mode).distinct().count() == 5;
+        check(fair && BedwarsDreamRotation.current(day.plusDays(6)).mode().equals(weeks.getFirst().mode()), "Dream modes: one a week, all five in five weeks");
+
+        LegacyTestClient c = new LegacyTestClient("PlayOne");
+        Player p = PlayTest.player("PlayOne");
+        Thread.sleep(1500);
+        c.say("/bwstats");
+        turn(c, -1, "Bed Wars Statistics");
+        for (String[] page : new String[][]{{"19", "Solo Statistics"}, {"31", "Bed Wars Statistics"}, {"25", "4v4v4v4 Statistics"}, {"31", "Bed Wars Statistics"},
+                {"31", "Duel Statistics"}, {"31", "Bed Wars Statistics"}, {"45", "Bed Wars Leaderboards"}, {"12", "Bed Wars Leaderboards"},
+                {"45", "Bed Wars Leaderboards"}, {"31", "Bed Wars Statistics"}, {"53", "Dream Calendar"}})
+            turn(c, Integer.parseInt(page[0]), page[1]);
+        c.click(31, 0, 0);
+        await(() -> c.windowId == 0, 3);
+        check(c.windowId == 0, "Dream Calendar closes");
+
+        BedwarsGame g = (BedwarsGame) PlayTest.join(c, p, "bedwars_eight_one");
+        LegacyTestClient d = new LegacyTestClient("PlayTwo");
+        Player q = PlayTest.player("PlayTwo");
+        Thread.sleep(500);
+        PlayTest.join(d, q, "bedwars_eight_one");
+        PlayTest.onTick(() -> { g.forceStart(); return null; });
+        await(() -> g.gameState().equals("PLAYING"), 20);
+        c.stand(1000);
+        String enemy = g.teamOf(q.getUuid());
+        check(Lobby.gameOf(q) == g && !enemy.equals(g.teamOf(p.getUuid())), "two players in one game");
+        compass(c, p);
+        turn(c, 11, "Quick Communications");
+        c.click(12, 0, 0);
+        await(() -> d.chat.stream().anyMatch(l -> l.contains("I'm defending!")), 3);
+        check(d.chat.stream().anyMatch(l -> l.contains("TEAM > ") && l.contains("I'm defending!")), "a short message arrives");
+        compass(c, p);
+        turn(c, 11, "Quick Communications");
+        turn(c, 13, "Select Team");
+        turn(c, 31, "Quick Communications");
+        turn(c, 24, "Select Resource");
+        c.click(10, 0, 0);
+        await(() -> d.chat.stream().anyMatch(l -> l.contains("We need Diamond!")), 3);
+        check(d.chat.stream().anyMatch(l -> l.contains("We need Diamond!")), "a message with a resource arrives");
+        PlayTest.onTick(() -> { p.getInventory().addItemStack(ItemStack.of(net.minestom.server.item.Material.EMERALD, 3)); return null; });
+        compass(c, p);
+        turn(c, 15, "Purchase Enemy Tracker");
+        c.click(10, 0, 0);
+        Thread.sleep(400);
+        check(g.trackedTeam(p.getUuid()) == null && Shop.count(p.getInventory(), net.minestom.server.item.Material.EMERALD) == 3, "no tracker while a bed stands");
+        PlayTest.onTick(() -> { for (String t : g.teams().keySet()) if (!t.equals(g.teamOf(p.getUuid())) && g.hasBed(t)) g.breakBed(t); return null; });
+        Thread.sleep(300);
+        c.click(10, 0, 0);
+        await(() -> g.trackedTeam(p.getUuid()) != null, 3);
+        check(enemy.equals(g.trackedTeam(p.getUuid())) && Shop.count(p.getInventory(), net.minestom.server.item.Material.EMERALD) == 1, "tracker for two emeralds: " + g.trackedTeam(p.getUuid()));
+
+        // two equal stacks on the ground join at once and are gone after five minutes; a sword stays in the hand
+        c.closeWindow();
+        DroppedItemEntity one = PlayTest.onTick(() -> lay(p, 3)), two = PlayTest.onTick(() -> lay(p, 4));
+        await(() -> one.isRemoved() || two.isRemoved(), 3);
+        DroppedItemEntity left = one.isRemoved() ? two : one;
+        check(one.isRemoved() != two.isRemoved() && left.getItemStack().amount() == 7, "equal stacks join: " + left.getItemStack().amount());
+        left.remove();
+        d.close();
+        c.close();
+    }
+
+    private static DroppedItemEntity lay(Player p, int n) {
+        DroppedItemEntity item = new DroppedItemEntity(ItemStack.of(net.minestom.server.item.Material.GOLD_INGOT, n));
+        item.setPickupDelay(java.time.Duration.ofMinutes(1));
+        item.setInstance(p.getInstance(), p.getPosition());
+        return item;
+    }
+
+    private static void compass(LegacyTestClient c, Player p) throws Exception {
+        PlayTest.onTick(() -> { p.getInventory().setItemStack(8, ItemStack.of(net.minestom.server.item.Material.COMPASS)); return null; });
+        c.hold(8);
+        Thread.sleep(200);
+        c.use();
+        turn(c, -1, "Tracker & Communication");
+    }
+
+    /** Clicks a slot (or none) and waits for the page of that name, filled. */
+    private static void turn(LegacyTestClient c, int slot, String title) throws Exception {
+        int before = c.windowId;
+        if (slot >= 0) c.click(slot, 0, 0);
+        await(() -> c.windowId != 0 && (slot < 0 || c.windowId != before) && c.windowTitle.contains(title) && !c.window.isEmpty(), 3);
+        Thread.sleep(150);
+        check(c.windowTitle.contains(title) && (slot < 0 || c.windowId != before) && !c.window.isEmpty(), "page " + title + (slot < 0 ? "" : " from slot " + slot));
+    }
+
     private interface Way { void take() throws Exception; }
 
     private static void go(LegacyTestClient c, Player p, String how, Way way, java.util.function.BooleanSupplier there) throws Exception {

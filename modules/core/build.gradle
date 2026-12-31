@@ -18,16 +18,48 @@ dependencies {
     api 'org.yaml:snakeyaml:2.3'
     // zstd: slime world files compress their chunks with it
     api 'com.github.luben:zstd-jni:1.5.7-29'
-    // spark profiler (HypixelRecreation's spark-minestom integration + patched common classes live in core);
-    // pagination is vendored below so exclude the runtime snapshot artifact to avoid duplicate classes
+    // the spark profiler (GPL-3.0), used as a library; adaptSpark below makes it run with this Adventure.
+    // Adventure 5 has no pagination any more: its last version (MIT) is kept in net/kyori, so the artifact stays out
     api('me.lucko:spark-common:1.10.172-SNAPSHOT') {
         exclude group: 'net.kyori', module: 'adventure-text-feature-pagination'
     }
-    // spark-common's command modules compile against these (HR declares the same pair in its spark module)
+    // spark needs these at run time
     implementation 'com.google.guava:guava:33.7.1-jre'
     implementation 'com.google.protobuf:protobuf-javalite:4.35.1'
     implementation 'org.slf4j:slf4j-api:2.0.20'
 }
+
+// spark is built against Adventure 4, where TextComponent.Builder.build() is declared to return a BuildableComponent. That
+// type is gone in Adventure 5 and the method returns a Component. The classes that name it get the new name; they are
+// put before the library's own, which stay as published.
+configurations { sparkAsPublished { transitive = false } }
+dependencies { sparkAsPublished 'me.lucko:spark-common:1.10.172-SNAPSHOT' }
+def adaptedSpark = layout.buildDirectory.dir('generated/spark')
+tasks.register('adaptSpark') {
+    def published = configurations.sparkAsPublished
+    inputs.files(published)
+    outputs.dir(adaptedSpark)
+    doLast {
+        def out = adaptedSpark.get().asFile
+        out.deleteDir()
+        def was = 'net/kyori/adventure/text/BuildableComponent', now = 'net/kyori/adventure/text/Component'
+        // a name in a class file: a 1, its length in two bytes, and the text; here with one char for each byte
+        def coded = { String name -> new String([1, name.length() >> 8, name.length() & 255] as char[]) + name }
+        new java.util.zip.ZipFile(published.singleFile).withCloseable { zip ->
+            zip.entries().findAll { it.name.startsWith('me/lucko/spark/common/') && it.name.endsWith('.class') }.each { entry ->
+                String published1 = new String(zip.getInputStream(entry).bytes, 'ISO-8859-1')
+                String adapted = published1.replace(coded(was), coded(now)).replace(coded("()L${was};"), coded("()L${now};"))
+                if (adapted.contains(was)) throw new GradleException("$entry.name names $was in a way that is not known here")
+                if (adapted != published1) {
+                    def file = new File(out, entry.name)
+                    file.parentFile.mkdirs()
+                    file.bytes = adapted.getBytes('ISO-8859-1')
+                }
+            }
+        }
+    }
+}
+sourceSets.main.output.dir(adaptedSpark, builtBy: 'adaptSpark')
 
 tasks.withType(JavaCompile).configureEach {
     // Minestom 2026.12 requires Java 25; the Bukkit modules still target 8.
