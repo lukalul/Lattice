@@ -77,6 +77,8 @@ final class LegacySession {
     /** The section the world starts with, -4 for a world from -64. */
     int bottomSection = 0;
     private String world;
+    /** The chunks the client has. */
+    final java.util.Set<Long> chunks = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Teams the client has, with their members. */
     final java.util.Map<String, java.util.Set<String>> teams = new java.util.HashMap<>();
     /** The scoreboard objectives the client has; it throws when one is made twice or one it lacks is removed. */

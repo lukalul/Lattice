@@ -99,6 +99,13 @@ final class LegacyPlayS2C {
             s.sendLegacy(0x05, w.toByteArray());
         } else if (p instanceof ChunkDataPacket chunk) {
             Wire.Writer w = new Wire.Writer();
+            if (!s.chunks.add((long) chunk.chunkX() << 32 | chunk.chunkZ() & 0xFFFFFFFFL)) {
+                // sent anew over one it has: the client would keep the entities in the old one and never draw them
+                // again; dropped first, they wait and come back with the new one
+                LegacyChunks.writeEmptyChunk(w, chunk.chunkX(), chunk.chunkZ());
+                s.sendLegacy(0x21, w.toByteArray());
+                w = new Wire.Writer();
+            }
             List<LegacyTiles.At> tiles = new ArrayList<>();
             LegacyChunks.writeChunkPacket(w, chunk, s.registries(), s.hasSkyLight(), s.bottomSection, tiles);
             s.sendLegacy(0x21, w.toByteArray());
@@ -106,6 +113,7 @@ final class LegacyPlayS2C {
         } else if (p instanceof net.minestom.server.network.packet.server.play.UnloadChunkPacket unload) {
             Wire.Writer w = new Wire.Writer();
             LegacyChunks.writeEmptyChunk(w, unload.chunkX(), unload.chunkZ());
+            s.chunks.remove((long) unload.chunkX() << 32 | unload.chunkZ() & 0xFFFFFFFFL);
             s.sendLegacy(0x21, w.toByteArray());
         } else if (p instanceof UpdateLightPacket) {
             // 1.8 carries light inside chunk data; live light updates are not relayed (documented gap).
@@ -159,7 +167,10 @@ final class LegacyPlayS2C {
         } else if (p instanceof EntityRotationPacket er) {
             LegacyEntityTracker.TrackedEntity te = s.entities().get(er.entityId());
             if (te != null) {
-                if (te.display) return;
+                if (te.display) {
+                    moveEntityTeleport(s, er.entityId(), te.x, te.y, te.z, er.yaw(), 0, false);
+                    return;
+                }
                 te.yaw = er.yaw();
                 te.pitch = er.pitch();
                 Wire.Writer w = new Wire.Writer();
@@ -212,6 +223,13 @@ final class LegacyPlayS2C {
                 w.writeByte(es.status());
                 s.sendLegacy(0x1A, w.toByteArray());
             }
+        } else if (p instanceof net.minestom.server.network.packet.server.play.DamageEventPacket hurt) {
+            // now a packet of its own; for 1.8 a status, by which the client turns the body red and plays the sound
+            if (s.entities().get(hurt.targetEntityId()) == null) return;
+            Wire.Writer w = new Wire.Writer();
+            w.writeInt(hurt.targetEntityId());
+            w.writeByte(2);
+            s.sendLegacy(0x1A, w.toByteArray());
         } else if (p instanceof SwingAnimationPacket sw) {
             Wire.Writer w = new Wire.Writer();
             w.writeVarInt(sw.entityId());
@@ -346,6 +364,7 @@ final class LegacyPlayS2C {
             Wire.Writer w = new Wire.Writer();
             if (other) {
                 // the client only drops the old world, its chunks and its entities for another dimension
+                s.chunks.clear();
                 s.entities().clear();
                 s.entities().track(s.playerEntityId, "minecraft:player");
                 w.writeInt(s.dimension == 0 ? -1 : 0);
@@ -774,7 +793,7 @@ final class LegacyPlayS2C {
                                       Map<Integer, Metadata.Entry<?>> entries) throws IOException {
         var spin = entries.get(net.minestom.server.entity.MetadataDef.Display.ROTATION_LEFT.index());
         if (spin != null && spin.value() instanceof float[] q && q.length == 4) {
-            te.yaw = (float) -Math.toDegrees(2 * Math.atan2(q[1], q[3]));
+            te.turn = (float) -Math.toDegrees(2 * Math.atan2(q[1], q[3]));
             moveEntityTeleport(s, id, te.x, te.y, te.z, te.yaw, 0, false);
         }
         for (Metadata.Entry<?> e : entries.values()) {
@@ -1104,8 +1123,8 @@ final class LegacyPlayS2C {
                                            float yaw, float pitch, boolean onGround) throws IOException {
         LegacyEntityTracker.TrackedEntity te = s.entities().get(entityId);
         if (te == null) return;
-        if (te.display) yaw = te.yaw;
         te.x = x; te.y = y; te.z = z; te.yaw = yaw; te.pitch = pitch;
+        yaw += te.turn;
         Wire.Writer w = new Wire.Writer();
         w.writeVarInt(entityId);
         w.writeFixedPosition(x, y + te.lift, z);

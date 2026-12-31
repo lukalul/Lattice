@@ -23,6 +23,8 @@ final class LegacyEntityTracker {
         /** A floating block: 1.8 shows it as an invisible armor stand with the block on its head. */
         boolean display;
         double lift;
+        /** How far a floating block is turned in itself, on top of its yaw. */
+        float turn;
     }
 
     private final Map<Integer, TrackedEntity> entities = new HashMap<>();
