@@ -26,7 +26,7 @@ public final class LobbyProtection {
                     event.setCancelled(true);
                 return;
             }
-            if (!inLobby(p, games)) return;
+            if (!Lobby.isLobbyInstance(p.getInstance()) || games.gameAt(p.getInstance()) != null) return;
             event.setCancelled(true);
             String type = event.getDamage().getType() == null ? "" : event.getDamage().getType().key().asString();
             String fam = Lobby.familyOf(p.getInstance());
@@ -36,6 +36,13 @@ public final class LobbyProtection {
                 if (spawn != null) p.teleport(spawn);
             }
             p.setFireTicks(0);
+        });
+        // before the blow: cancelling the damage alone would leave the push, the red flash and the fire
+        events.addListener(io.github.term4.polyp.api.event.attack.PreAttackEvent.class, event -> {
+            if (peaceful(event.target(), games)) event.cancel();
+        });
+        events.addListener(io.github.term4.polyp.api.event.damage.PreDamageEvent.class, event -> {
+            if (event.source() != null && peaceful(event.target(), games)) event.cancel();
         });
         // who is out of a game, or only watches it, hits nobody
         events.addListener(io.github.term4.polyp.api.event.attack.PreAttackEvent.class, event -> {
@@ -62,6 +69,13 @@ public final class LobbyProtection {
             p.setFlying(false);
             p.setAllowFlying(false);
         });
+    }
+
+    /** Whether this one, player or bot, stands where nobody can be hurt: a lobby, or a game that has not begun. */
+    static boolean peaceful(net.minestom.server.entity.Entity target, Games games) {
+        if (!(target instanceof Player) || target.getInstance() == null) return false;
+        if (!(games.gameAt(target.getInstance()) instanceof LatticeGame game)) return Lobby.isLobbyInstance(target.getInstance());
+        return !game.family().equals("PRACTICE") && (game.gameState().equals("WAITING") || game.gameState().equals("COUNTDOWN"));
     }
 
     static boolean inLobby(Player p, Games games) {

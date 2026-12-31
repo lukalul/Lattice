@@ -110,6 +110,9 @@ public final class MinestomBootstrap {
         MapEditService editor = new MapEditService(catalog, games, slimeRoot);
         PingSimulator.install(events, LatticeConfig.get().simulatedPing);
         SettingsMenu.install(events);
+        // before the games: whoever talks to one person or their party is not heard in the game's chat
+        Chat.install(events);
+        Blood.install(events);
         // server list MOTD from network.yml brand.motd
         events.addListener(net.minestom.server.event.server.ServerListPingEvent.class, event -> {
             try {
@@ -223,6 +226,8 @@ public final class MinestomBootstrap {
         events.addListener(PlayerSpawnEvent.class, event -> {
             if (!event.isFirstSpawn()) return;
             net.minestom.server.entity.Player p = event.getPlayer();
+            // an NPC is a player to the server and stays where it was put
+            if (p instanceof NpcPlayer) return;
             p.teleport(spawn);
             p.setGameMode(net.minestom.server.entity.GameMode.ADVENTURE);
             if (!Lobby.isBot(p)) {

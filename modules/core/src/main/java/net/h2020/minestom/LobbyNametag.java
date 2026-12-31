@@ -6,6 +6,7 @@ import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Player;
 import net.minestom.server.scoreboard.Team;
 import net.minestom.server.scoreboard.TeamManager;
+import io.github.term4.polyp.platform.SharedTeam;
 
 /** Lobby rank nametag prefix, using a scoreboard team per player (main's ScoreboardService.setNametag). */
 public final class LobbyNametag {
@@ -23,12 +24,30 @@ public final class LobbyNametag {
         try {
             Team old = tm.getTeam(teamName);
             if (old != null) tm.deleteTeam(old);
-            Team team = tm.createTeam(teamName, Component.empty(),
-                    net.minestom.server.color.TeamColor.WHITE,
-                    Component.text(prefix));
+            Team team = tm.createTeam(teamName);
+            team.setTeamColor(net.minestom.server.color.TeamColor.values()[Character.digit(pr.rank.color.charAt(1), 16)]);
             team.setPrefix(LEGACY.deserialize(prefix));
+            team.setCollisionRule(net.minestom.server.network.packet.server.play.TeamsPacket.CollisionRule.NEVER);
+            team.sendUpdatePacket();
             team.addMember(p.getUsername());
         } catch (Throwable ignored) { }
+    }
+
+    /**
+     * Polyp puts everybody who spawns into a team of its own, against pushing, and a client keeps a name in one team
+     * only: out of that one and into {@code team} again.
+     */
+    static void keep(Player p, Team team) {
+        if (team == null) return;
+        Team shared = MinecraftServer.getTeamManager().getTeam("polyp_lib");
+        if (shared == null || !shared.getMembers().contains(p.getUsername())) return;
+        for (SharedTeam.Reason r : SharedTeam.Reason.values()) SharedTeam.set(p, r, false);
+        team.addMember(p.getUsername());
+    }
+
+    /** The rank stays in front of the name in a lobby. */
+    static void keep(Player p) {
+        keep(p, MinecraftServer.getTeamManager().getTeam("lb_" + p.getUuid().toString().substring(0, 8)));
     }
 
     public static void clear(Player p) {

@@ -4,14 +4,13 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.EntityType;
-import net.minestom.server.entity.Player;
 import net.minestom.server.entity.metadata.other.ArmorStandMeta;
 import net.minestom.server.instance.Instance;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Clickable-NPC hologram: one invisible marker armor stand per line, viewer-scoped like core's Hologram. */
+/** The text over a lobby NPC: one invisible marker armor stand per line. */
 public final class NpcHologram {
 
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
@@ -20,14 +19,14 @@ public final class NpcHologram {
 
     private final List<Entity> stands = new ArrayList<Entity>();
     private final List<String> lines = new ArrayList<String>();
-    private Pos bottom;
+    private volatile Pos bottom;
 
     public NpcHologram(Instance instance, Pos bottom, List<String> initial) {
         this.bottom = bottom;
         int n = initial.size();
         for (int i = 0; i < n; i++) {
             Entity as = new Entity(EntityType.ARMOR_STAND);
-            as.setAutoViewable(false);
+            as.updateViewableRule(p -> LobbyNpcs.near(this.bottom, p));
             as.setNoGravity(true);
             as.setInvisible(true);
             as.setCustomName(LEGACY.deserialize(initial.get(i)));
@@ -57,8 +56,8 @@ public final class NpcHologram {
         for (Entity as : stands) out.add(as.getPosition());
         return out;
     }
-    public void show(Player p) { for (Entity as : stands) as.addViewer(p); }
-    public void hide(Player p) { for (Entity as : stands) as.removeViewer(p); }
+    /** Look again who is near enough. */
+    void range() { for (Entity as : stands) as.updateViewableRule(); }
 
     public void setLine(int index, String text) {
         if (index < 0 || index >= stands.size() || text == null || text.equals(lines.get(index))) return;

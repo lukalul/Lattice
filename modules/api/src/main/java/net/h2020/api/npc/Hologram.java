@@ -4,15 +4,17 @@ import net.h2020.api.core.Messages;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.EntityType;
-import net.minestom.server.entity.Player;
 import net.minestom.server.entity.metadata.other.ArmorStandMeta;
 import net.minestom.server.instance.Instance;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
-/** Floating text: one invisible marker armor stand per line, kept viewer-scoped on Minestom. */
+/**
+ * Floating text: one invisible marker armor stand per line. Whoever comes near sees it, as with any other entity: a
+ * list of viewers of its own would miss everybody who comes later, and would leave the stands behind in a chunk the
+ * client drops when somebody walks away.
+ */
 public final class Hologram {
     public static final double SPACING = 0.28;
     /** A marker armor stand renders its custom name ~0.5 above its feet (Bukkit world.Hologram). */
@@ -29,7 +31,6 @@ public final class Hologram {
         int n = initial.size();
         for (int i = 0; i < n; i++) {
             Entity as = new Entity(EntityType.ARMOR_STAND);
-            as.setAutoViewable(false);
             as.setNoGravity(true);
             as.setInvisible(true);
             as.setCustomName(Messages.component(initial.get(i)));
@@ -65,15 +66,7 @@ public final class Hologram {
         return out;
     }
 
-    public void show(Player p) {
-        for (Entity as : stands) as.addViewer(p);
-    }
-
-    public void hide(Player p) {
-        for (Entity as : stands) as.removeViewer(p);
-    }
-
-    public void setLine(int index, String text, Collection<? extends Player> viewers) {
+    public void setLine(int index, String text) {
         if (index < 0 || index >= stands.size() || text.equals(lines.get(index))) return;
         lines.set(index, text);
         stands.get(index).setCustomName(Messages.component(text));

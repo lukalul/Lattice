@@ -37,8 +37,6 @@ public final class LobbyNpcs {
     private final Map<String, Entity> byKey = new LinkedHashMap<String, Entity>();
     private final List<Entity> spawned = new ArrayList<Entity>();
     private final Map<Entity, NpcHologram> holos = new LinkedHashMap<Entity, NpcHologram>();
-    private final Map<Entity, java.util.Set<java.util.UUID>> viewers =
-            new ConcurrentHashMap<Entity, java.util.Set<java.util.UUID>>();
     private static final Map<java.util.UUID, Long> LAST_CLICK = new ConcurrentHashMap<java.util.UUID, Long>();
     private static volatile boolean ticking;
 
@@ -95,7 +93,8 @@ public final class LobbyNpcs {
             String key = e.getKey();
             double[] p = e.getValue();
             String label = labels.getOrDefault(key, labelFor(key, fam));
-            String username = label.length() > 16 ? label.substring(0, 16) : label;
+            // the profile needs a name; what stands over the head is the hologram, never this
+            String username = String.format("npc%08x", (fam + ":" + key).hashCode());
             java.util.UUID npcId = java.util.UUID.nameUUIDFromBytes(
                     ("lattice-npc:" + fam + ":" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             net.minestom.server.entity.Player npc = new NpcPlayer(
@@ -105,16 +104,16 @@ public final class LobbyNpcs {
                             skinNames.get(fam.toLowerCase(Locale.ROOT)));
             net.minestom.server.entity.PlayerSkin skin = NpcSkins.skinFor(skinUser);
             if (skin != null) npc.setSkin(skin);
-            npc.setAutoViewable(false);
             npc.setCustomName(Component.empty());
             npc.setCustomNameVisible(false);
+            npc.setTeam(nameless());
             net.minestom.server.coordinate.Pos at = new net.minestom.server.coordinate.Pos(
                     p[0], p[1], p[2], (float) p[3], 0f);
+            npc.updateViewableRule(viewer -> near(npc.getPosition(), viewer));
             npc.setInstance(lobby, at).join();
             NpcHologram holo = new NpcHologram(lobby, at.add(0, 2.1, 0),
                     List.of("\u00a7b" + label, "\u00a7e\u00a7lCLICK TO PLAY", countLine(fam, key)));
             out.holos.put(npc, holo);
-            out.viewers.put(npc, ConcurrentHashMap.newKeySet());
             out.spawned.add(npc);
             out.byEntity.put(npc, new Spec(fam, key, label, at));
             out.byKey.put(key, npc);
@@ -135,41 +134,41 @@ public final class LobbyNpcs {
         for (LobbyNpcs npcs : all) npcs.tick();
     }
 
+    /** The team of all lobby NPCs: its members' names are not drawn. */
+    private static net.minestom.server.scoreboard.Team nameless() {
+        net.minestom.server.scoreboard.TeamManager teams = net.minestom.server.MinecraftServer.getTeamManager();
+        net.minestom.server.scoreboard.Team team = teams.getTeam("lattice-npcs");
+        if (team == null) {
+            team = teams.createTeam("lattice-npcs");
+            team.setNameTagVisibility(
+                    net.minestom.server.network.packet.server.play.TeamsPacket.NameTagVisibility.NEVER);
+            team.setCollisionRule(net.minestom.server.network.packet.server.play.TeamsPacket.CollisionRule.NEVER);
+        }
+        return team;
+    }
+
+    /** Whether somebody is near enough to be shown an NPC; bots look at nothing. */
+    static boolean near(net.minestom.server.coordinate.Pos at, net.minestom.server.entity.Player p) {
+        return !Lobby.isBot(p) && at.distanceSquared(p.getPosition()) < 56.0 * 56.0;
+    }
+
     private static String countLine(String family, String key) {
         int n = PlayerCounts.forNpc(family, key);
         return "\u00a7e" + HypixelFormat.commas(n) + " Players";
     }
 
-    /** Per-viewer 56-block range tracking plus count-line refresh. */
+    /** Who is near enough, and the lines with the number of players. */
     public void tick() {
         boolean counts = System.currentTimeMillis() / 1000L % 2 == 0;
         for (Map.Entry<Entity, Spec> e : byEntity.entrySet()) {
             Entity npc = e.getKey();
-            Spec spec = e.getValue();
             if (npc.getInstance() == null) continue;
-            if (counts) {
-                NpcHologram h = holos.get(npc);
-                if (h != null) h.setLine(2, countLine(spec.family(), spec.key()));
-            }
-            java.util.Set<java.util.UUID> shown = viewers.get(npc);
-            for (net.minestom.server.entity.Player p : new ArrayList<>(npc.getInstance().getPlayers())) {
-                if (Lobby.isBot(p)) continue;
-                boolean inRange;
-                double max = 56.0 * 56.0;
-                try { inRange = npc.getPosition().distanceSquared(p.getPosition()) < max; }
-                catch (Throwable t) { inRange = false; }
-                boolean isShown = shown.contains(p.getUuid());
-                NpcHologram h = holos.get(npc);
-                if (inRange && !isShown) {
-                    npc.addViewer(p);
-                    if (h != null) h.show(p);
-                    shown.add(p.getUuid());
-                } else if (!inRange && isShown) {
-                    npc.removeViewer(p);
-                    if (h != null) h.hide(p);
-                    shown.remove(p.getUuid());
-                }
-            }
+            npc.updateViewableRule();
+            if (npc instanceof net.minestom.server.entity.Player body) LobbyNametag.keep(body, nameless());
+            NpcHologram h = holos.get(npc);
+            if (h == null) continue;
+            h.range();
+            if (counts) h.setLine(2, countLine(e.getValue().family(), e.getValue().key()));
         }
     }
 
@@ -195,8 +194,7 @@ public final class LobbyNpcs {
 
     /** True when this viewer currently has the NPC (and hologram) shown. */
     public boolean isTracking(Entity entity, net.minestom.server.entity.Player p) {
-        java.util.Set<java.util.UUID> set = viewers.get(entity);
-        return set != null && p != null && set.contains(p.getUuid());
+        return entity != null && p != null && byEntity.containsKey(entity) && entity.getViewers().contains(p);
     }
 
     /** Hologram for an NPC entity, or null. */
