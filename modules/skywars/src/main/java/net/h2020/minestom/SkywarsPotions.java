@@ -44,4 +44,11 @@ public final class SkywarsPotions {
         CustomPotionEffect custom = new CustomPotionEffect(effect, lvl - 1, duration, false, true, true);
         return stack.with(DataComponents.POTION_CONTENTS, new PotionContents(type, null, List.of(custom)));
     }
+
+    /** A bottle with exactly this in it, as the kits have them. */
+    public static ItemStack effect(PotionType look, PotionEffect effect, int level, int seconds, boolean splash) {
+        CustomPotionEffect custom = new CustomPotionEffect(effect, level - 1, Math.max(1, seconds * 20), false, true, true);
+        return ItemStack.of(splash ? Material.SPLASH_POTION : Material.POTION)
+                .with(DataComponents.POTION_CONTENTS, new PotionContents(look, null, List.of(custom)));
+    }
 }

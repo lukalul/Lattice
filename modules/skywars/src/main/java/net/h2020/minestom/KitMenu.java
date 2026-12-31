@@ -16,14 +16,15 @@ import java.util.Map;
 public final class KitMenu {
 
     private static final int[] LAYOUT = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
-            28, 29, 30, 31, 32, 33, 34};
+            28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
+    private static final int CLOSE = 49;
     private static final Map<Inventory, Map<Integer, SkywarsKits>> MENUS =
             new LinkedHashMap<Inventory, Map<Integer, SkywarsKits>>();
 
     private KitMenu() { }
 
     public static Inventory build(java.util.UUID selectedId, boolean insane) {
-        Inventory inv = new Inventory(InventoryType.CHEST_5_ROW, Component.text("Kit Selector"));
+        Inventory inv = new Inventory(InventoryType.CHEST_6_ROW, Component.text("Kit Selector"));
         SkywarsKits selected = SkywarsKits.selected(selectedId);
         Map<Integer, SkywarsKits> slots = new LinkedHashMap<Integer, SkywarsKits>();
         SkywarsKits[] kits = SkywarsKits.values();
@@ -34,7 +35,11 @@ public final class KitMenu {
                     .withCustomName(Component.text(k.displayName, on ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
             java.util.List<Component> lore = new java.util.ArrayList<Component>();
             lore.add(Component.text("Rarity: " + k.rarity,
-                    "Rare".equals(k.rarity) ? NamedTextColor.BLUE : NamedTextColor.WHITE));
+                    switch (k.rarity) {
+                        case "Rare" -> NamedTextColor.BLUE;
+                        case "Legendary" -> NamedTextColor.GOLD;
+                        default -> NamedTextColor.GREEN;
+                    }));
             lore.add(Component.text(""));
             lore.add(Component.text("Contents:", NamedTextColor.GRAY));
             for (ItemStack s : k.contents(insane)) lore.add(Component.text(" - " + describe(s), NamedTextColor.DARK_GRAY));
@@ -46,7 +51,7 @@ public final class KitMenu {
             inv.setItemStack(LAYOUT[i], icon);
             slots.put(LAYOUT[i], k);
         }
-        inv.setItemStack(40, ItemStack.of(Material.ARROW)
+        inv.setItemStack(CLOSE, ItemStack.of(Material.ARROW)
                 .withCustomName(Component.text("Close", NamedTextColor.GREEN)));
         MENUS.put(inv, slots);
         return inv;
@@ -58,12 +63,12 @@ public final class KitMenu {
     public static boolean click(Player p, Inventory inv, int slot, boolean insane) {
         Map<Integer, SkywarsKits> slots = MENUS.remove(inv);
         if (slots == null) return false;
-        if (slot == 40) { p.closeInventory(); return true; }
+        if (slot == CLOSE) { p.closeInventory(); return true; }
         SkywarsKits kit = slots.get(slot);
         if (kit != null) {
             SkywarsKits.select(p.getUuid(), kit);
             p.closeInventory();
-            p.sendMessage(Component.text("\u00a7aSelected kit: \u00a7e" + kit.displayName));
+            p.sendMessage(Component.text("\u00a7aYou selected the \u00a7e" + kit.displayName + " \u00a7akit for " + (insane ? "Insane" : "Normal") + " mode!"));
         }
         return true;
     }

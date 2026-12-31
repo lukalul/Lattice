@@ -85,6 +85,10 @@ static {
                 .add(Category.ARMOR, 3, () -> armor(Material.DIAMOND_HELMET, 0, 0, 0))
                 .add(Category.ARMOR, 3, () -> armor(Material.DIAMOND_BOOTS, 0, 0, 0))
                 .add(Category.ARMOR, 1, () -> armor(Material.DIAMOND_CHESTPLATE, 0, 0, 0))
+                .add(Category.ARMOR, 4, () -> armor(Material.LEATHER_HELMET, 0.2, 1, 2))
+                .add(Category.ARMOR, 4, () -> armor(Material.LEATHER_CHESTPLATE, 0.2, 1, 2))
+                .add(Category.ARMOR, 4, () -> armor(Material.LEATHER_LEGGINGS, 0.2, 1, 2))
+                .add(Category.ARMOR, 4, () -> armor(Material.LEATHER_BOOTS, 0.2, 1, 2))
                 // swords
                 .add(Category.SWORD, 14, () -> sword(Material.STONE_SWORD, 0.08, 1, 1, 0))
                 .add(Category.SWORD, 7, () -> sword(Material.IRON_SWORD, 0.1, 1, 1, 0))
@@ -129,6 +133,9 @@ static {
                 .add(Category.ARMOR, 4, () -> armor(Material.DIAMOND_LEGGINGS, 0.25, 1, 1))
                 .add(Category.ARMOR, 6, () -> armor(Material.DIAMOND_BOOTS, 0.25, 1, 1))
                 .add(Category.ARMOR, 3, () -> armor(Material.IRON_CHESTPLATE, 0.6, 1, 2))
+                .add(Category.ARMOR, 3, () -> ench(ItemStack.of(Material.DIAMOND_CHESTPLATE), Enchantment.PROJECTILE_PROTECTION, 3))
+                .add(Category.ARMOR, 3, () -> ench(ItemStack.of(Material.DIAMOND_BOOTS), Enchantment.FIRE_PROTECTION, rnd(2, 3)))
+                .add(Category.UTILITY, 2, () -> ench(ItemStack.of(Material.STICK), Enchantment.KNOCKBACK, 1))
                 .add(Category.ARMOR, 3, () -> armor(Material.IRON_LEGGINGS, 0.6, 1, 2))
                 .add(Category.SWORD, 5, () -> sword(Material.DIAMOND_SWORD, 0.3, 1, 1, 0))
                 .add(Category.SWORD, 6, () -> sword(Material.IRON_SWORD, 0.7, 1, 2, 0))
@@ -150,6 +157,7 @@ static {
                 .add(Category.UTILITY, 3, () -> item(Material.EXPERIENCE_BOTTLE, 8, 16))
                 .add(Category.TOOL, 3, () -> tool(Material.DIAMOND_PICKAXE, 1, 2))
                 .add(Category.TOOL, 2, () -> tool(Material.DIAMOND_AXE, 1, 2))
+                .add(Category.BLOCKS, 5, () -> item(Material.OAK_LOG, 8, 16))
                 .add(Category.BLOCKS, 3, () -> ItemStack.of(Material.OAK_PLANKS, 32));
 
         // ============================== INSANE - ISLAND ==============================
@@ -191,6 +199,8 @@ static {
                 .add(Category.ARMOR, 4, () -> armor(Material.DIAMOND_CHESTPLATE, 1.0, 3, 4))
                 .add(Category.ARMOR, 4, () -> armor(Material.DIAMOND_LEGGINGS, 1.0, 3, 4))
                 .add(Category.ARMOR, 5, () -> armor(Material.DIAMOND_BOOTS, 1.0, 3, 4))
+                .add(Category.ARMOR, 3, () -> ench(ItemStack.of(Material.DIAMOND_CHESTPLATE), Enchantment.PROJECTILE_PROTECTION, 3))
+                .add(Category.ARMOR, 3, () -> ench(ItemStack.of(Material.DIAMOND_BOOTS), Enchantment.FIRE_PROTECTION, 4))
                 .add(Category.BOW, 6, () -> bow(1.0, 3, 5, 0.35, 0.3))
                 .add(Category.PROJECTILE, 6, () -> item(Material.ARROW, 24, 32))
                 .add(Category.UTILITY, 7, () -> item(Material.ENDER_PEARL, 2, 4))

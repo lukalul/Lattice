@@ -45,11 +45,11 @@ public final class SkywarsModule implements LatticeModule {
     }
 
     private static boolean isLeave(ItemStack s) {
-        return s != null && s.material() == Material.RED_BED && customName(s).contains("Leave");
+        return s != null && s.material() == Material.RED_BED && customName(s).contains("Return to Lobby");
     }
 
     /** {@link SkywarsGame#join} moves an online player itself, and moving them into the same world twice is an error. */
-    private static void enter(Player player, SkywarsGame game) {
+    private static void move(Player player, SkywarsGame game) {
         if (player.getInstance() != game.arena().instance())
             player.setInstance(game.arena().instance(), game.spawnFor(player.getUuid()));
     }
@@ -68,10 +68,8 @@ public final class SkywarsModule implements LatticeModule {
                 game.start();
                 int i = game.join(player.getUuid());
                 if (i < 0) return map.name() + " has no free island spawn.";
-                enter(player, game);
-                SkywarsScoreboard board = new SkywarsScoreboard(game);
-                board.show(player);
-                game.onSecond(board::update);
+                move(player, game);
+                game.showBoard(player);
                 return "Playing " + map.family() + "/" + map.name() + " on island " + i + ".";
             }
             @Override public String startWithMode(Games g, Player player, MapInfo map, boolean insane,
@@ -83,10 +81,8 @@ public final class SkywarsModule implements LatticeModule {
                 game.start();
                 int i = game.join(player.getUuid());
                 if (i < 0) return map.name() + " has no free island spawn.";
-                enter(player, game);
-                SkywarsScoreboard board = new SkywarsScoreboard(game);
-                board.show(player);
-                game.onSecond(board::update);
+                move(player, game);
+                game.showBoard(player);
                 return "Joined " + map.family() + "/" + map.name() + " (" + (mode == null ? "Solo" : mode.displayName())
                         + ") on island " + i + ".";
             }
@@ -97,19 +93,23 @@ public final class SkywarsModule implements LatticeModule {
                     if (!(o instanceof SkywarsGame sw)) continue;
                     if (sw.state() != SkywarsGame.State.WAITING && sw.state() != SkywarsGame.State.COUNTDOWN)
                         continue;
-                    if (sw.modeId() == null || mode == null || !sw.modeId().equalsIgnoreCase(mode.id())) continue;
+                    if (sw.privateCode() != null || sw.modeId() == null || mode == null || !sw.modeId().equalsIgnoreCase(mode.id())) continue;
                     if (!BotSeats.room(sw, player)) continue;
                     if (BotSeats.rank(sw) > bestCount) { best = sw; bestCount = BotSeats.rank(sw); }
                 }
                 if (best == null) return null;
                 int island = best.join(player.getUuid());
                 if (island < 0) return null;
-                enter(player, best);
-                SkywarsScoreboard board = new SkywarsScoreboard(best);
-                board.show(player);
-                best.onSecond(board::update);
+                move(player, best);
+                best.showBoard(player);
                 return "Joined " + best.arena().map().family() + "/" + best.arena().map().name()
                         + " (" + best.playerCount() + "/" + best.maxPlayers() + ") on island " + island + ".";
+            }
+            @Override public boolean enter(Games g, Player player, LatticeGame game) {
+                if (!(game instanceof SkywarsGame sw) || sw.join(player.getUuid()) < 0) return false;
+                move(player, sw);
+                sw.showBoard(player);
+                return true;
             }
             @Override public Object createGame(Games g, MapInfo map, GameModes.Mode mode) {
                 InstanceContainer instance = MinecraftServer.getInstanceManager().createInstanceContainer();
@@ -177,7 +177,8 @@ public final class SkywarsModule implements LatticeModule {
                 }
                 sw.recordDamage(victim.getUuid(), attacker.getUuid(), projectile);
             }
-            DeathCause cause = causeOf(typeKey, attacker, victim, sw);
+            DeathCause cause = attackerE != null && attackerE.getEntityType() == net.minestom.server.entity.EntityType.ENDER_DRAGON
+                    ? DeathCause.DRAGON : causeOf(typeKey, attacker, victim, sw);
             UUID killerId = attacker != null && attacker != victim ? attacker.getUuid() : null;
             lastCause.put(victim.getUuid(), cause);
             if (killerId != null) lastDamager.put(victim.getUuid(), killerId);
@@ -268,6 +269,7 @@ public final class SkywarsModule implements LatticeModule {
             Object g = games.gameAt(p.getInstance());
             boolean insane = g instanceof SkywarsGame sw && sw.insane();
             if (KitMenu.isMenu(inv)) { KitMenu.click(p, inv, event.getSlot(), insane); return; }
+            if (SpectatorSettingsMenu.isMenu(inv)) { SpectatorSettingsMenu.click(p, inv, event.getSlot()); return; }
             if (SkywarsTeleporterMenu.isMenu(inv)) SkywarsTeleporterMenu.click(p, inv, event.getSlot());
         });
 
@@ -284,26 +286,34 @@ public final class SkywarsModule implements LatticeModule {
                 if (isKit(event.getItemStack())) {
                     MenuStyle.open(p, "skywars-kits", KitMenu.build(p.getUuid(), sw.insane()));
                 } else if (isLeave(event.getItemStack())) {
-                    sw.leave(p.getUuid());
-                    Lobby.send(p, Lobby.SKYWARS);
+                    LeaveDelay.click(p, Lobby.SKYWARS);
                 }
                 return;
             }
-            if (sw.state() == SkywarsGame.State.ENDING) { event.setCancelled(true); return; }
+            if (sw.state() == SkywarsGame.State.ENDING) {
+                event.setCancelled(true);
+                if (m != Material.PAPER) return;
+                String reply = PlayAgainFlow.paper(p, ctx.catalog(), games);
+                if (reply != null && !reply.isEmpty()) p.sendMessage(Component.text(reply));
+                return;
+            }
             if (sw.contains(p.getUuid()) && !sw.alive().contains(p.getUuid())) {
                 event.setCancelled(true);
                 if (m == Material.COMPASS) {
                     MenuStyle.open(p, "spectator-teleporter", SkywarsTeleporterMenu.build(sw));
                     return;
                 }
+                if (m == Material.COMPARATOR) {
+                    MenuStyle.open(p, "spectator-settings", SpectatorSettingsMenu.build(p));
+                    return;
+                }
                 if (m == Material.PAPER) {
-                    String reply = PlayAgainFlow.requeue(p, ctx.catalog(), games);
+                    String reply = PlayAgainFlow.paper(p, ctx.catalog(), games);
                     if (reply != null && !reply.isEmpty()) p.sendMessage(Component.text(reply));
                     return;
                 }
                 if (m == Material.RED_BED) {
-                    sw.leave(p.getUuid());
-                    Lobby.send(p, Lobby.SKYWARS);
+                    LeaveDelay.click(p, Lobby.SKYWARS);
                 }
                 return;
             }

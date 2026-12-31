@@ -18,6 +18,8 @@ import net.minestom.server.entity.Player;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
+import net.minestom.server.potion.Potion;
+import net.minestom.server.potion.PotionEffect;
 import net.minestom.server.timer.Task;
 import net.minestom.server.timer.TaskSchedule;
 
@@ -74,19 +76,27 @@ public final class SkywarsGame implements LatticeGame {
     private final Set<String> placedBlocks = new LinkedHashSet<String>();
     private final Random random = new Random();
     private final SkywarsEventGame eventView = new SkywarsEventGame(this);
-    private Entity doomDragon;
+    private final List<DragonFlight> dragons = new ArrayList<DragonFlight>();
+    /** Everybody who hurt somebody lately, for the assists: by victim, then by attacker, the tick. */
+    private final Map<UUID, Map<UUID, Integer>> hurtBy = new LinkedHashMap<UUID, Map<UUID, Integer>>();
+    private final Map<UUID, Integer> assists = new LinkedHashMap<UUID, Integer>();
+    private final Map<UUID, SkywarsScoreboard> boards = new LinkedHashMap<UUID, SkywarsScoreboard>();
+    private String privateCode;
+    private int privateCap;
     private int fireworkCount;
     private boolean cagesOpen;
     private UUID matchWinner;
 
-    /** Hypixel 2020 SkyWars event times, in seconds from the start of play. */
-    private static final int[] REFILL_AT = {180, 360};
-    private static final int DOOM_AT = 900;
-    private static final int END_AT = 1200;
+    /** Event times in seconds from the start of play. */
+    private final int[] refillAt = LatticeConfig.get().skywarsRefills;
+    private final int doomAt = LatticeConfig.get().skywarsDoom, dragonEvery = LatticeConfig.get().skywarsDragonEvery,
+            drawAt = LatticeConfig.get().skywarsEnd;
+    private static final int MOST_DRAGONS = 4;
+    /** How long a hit counts for a kill or an assist. */
+    private static final int CREDIT_TICKS = 10 * 20;
     private long endAt = -1;
     private boolean finished;
 
-    private Runnable secondHook;
     private State state = State.WAITING;
     /** Ticks elapsed since the game started playing (the countdown does not count). */
     private int playingTicks;
@@ -136,6 +146,7 @@ public final class SkywarsGame implements LatticeGame {
 
     /** Players needed before the countdown starts: skywars.min-players or the 2020 default of 2. */
     public int minPlayersNeeded() {
+        if (privateCap > 0) return privateCap;
         // teammates share an island, so a team game needs one player more than a team has: else it ends as it starts
         return Math.max(teamSize > 1 ? teamSize + 1 : 1, LatticeConfig.get().skywarsMinPlayers(modeId, MIN_PLAYERS));
     }
@@ -191,6 +202,42 @@ public final class SkywarsGame implements LatticeGame {
         return cap;
     }
     @Override public net.minestom.server.instance.Instance instance() { return arena.instance(); }
+    @Override public boolean holds(UUID player) { return players.contains(player); }
+    @Override public String privateCode() { return privateCode; }
+    /** Only for one party of this size: it starts when they are all there, and a party of one team's size is split up. */
+    @Override public void makePrivate(String code, int cap) { privateCode = code; privateCap = cap; }
+
+    /** What the sidebar announces. */
+    public String nextEvent() {
+        if (state != State.PLAYING) return "\u00a7aNone";
+        int s = playingTicks / 20;
+        for (int at : refillAt) if (s < at) return "\u00a7aRefill " + clock(at - s);
+        if (s < doomAt) return "\u00a7aDoom " + clock(doomAt - s);
+        return "\u00a7aGame End " + clock(drawAt - s);
+    }
+
+    private static String clock(int seconds) { return seconds / 60 + ":" + String.format("%02d", Math.max(0, seconds) % 60); }
+
+    int doomAt() { return doomAt; }
+
+    public int teamsLeft() {
+        int n = 0;
+        for (List<UUID> team : teams) if (team.stream().anyMatch(alive::contains)) n++;
+        return n;
+    }
+
+    /** Give somebody the game's sidebar; each has their own, with their own kills on it. */
+    void showBoard(Player p) {
+        SkywarsScoreboard board = new SkywarsScoreboard(this, p.getUuid());
+        SkywarsScoreboard before = boards.put(p.getUuid(), board);
+        if (before != null) before.hide(p);
+        board.show(p);
+    }
+
+    private void hideBoard(Player p) {
+        SkywarsScoreboard board = boards.remove(p.getUuid());
+        if (board != null) board.hide(p);
+    }
     @Override public boolean addPlayer(Player p) {
         if (p == null) return false;
         int i = join(p.getUuid());
@@ -206,13 +253,12 @@ public final class SkywarsGame implements LatticeGame {
         stop();
         setState(State.ENDING);
         finished = true;
-        if (doomDragon != null && !doomDragon.isRemoved()) { doomDragon.remove(); doomDragon = null; }
+        clearDragons();
         for (Player p : new ArrayList<Player>(arena.instance().getPlayers())) {
             cleanupPlayer(p);
             Lobby.send(p);
         }
     }
-    public void onSecond(Runnable r) { this.secondHook = r; }
     public int ticks() { return ticks; }
     public int countdown() { return countdown; }
     public int spawnCount() { return spawns.size(); }
@@ -225,7 +271,8 @@ public final class SkywarsGame implements LatticeGame {
     public boolean isAlive(UUID player) { return alive.contains(player); }
     public int kills(UUID player) { return kills.getOrDefault(player, 0); }
     public int playerCount() { return players.size(); }
-    public int doomDragonCount() { return doomDragon != null && !doomDragon.isRemoved() ? 1 : 0; }
+    public int doomDragonCount() { return dragons.size(); }
+    private void clearDragons() { dragons.forEach(DragonFlight::remove); dragons.clear(); }
     public int fireworkCount() { return fireworkCount; }
     public boolean cagesOpen() { return cagesOpen; }
 
@@ -294,6 +341,8 @@ public final class SkywarsGame implements LatticeGame {
         if (inv == null) return;
         for (ItemStack st : inv.getItemStacks()) if (!st.isAir()) BlockDrops.drop(arena.instance(), pos, st);
         inv.clear();
+        var timer = chestTimers.remove(inv);
+        if (timer != null) timer.remove();
     }
 
     @Override
@@ -430,20 +479,42 @@ public final class SkywarsGame implements LatticeGame {
      */
     private int besideSomebody(UUID player) {
         if (teamSize < 2 || !preGame() || !real(player)) return -1;
+        // a private game of one team's size has its players against each other
+        if (privateCap > 0 && privateCap <= teamSize) return emptyTeam();
+        Party party = Party.of(player);
+        boolean together = party != null && party.size() > 1;
         for (int i = 0; i < spawns.size(); i++) {
             var team = teams.get(i);
-            if (team.stream().noneMatch(this::real)) continue;
-            if (team.size() < teamSize) return i;
-            for (UUID bot : new ArrayList<UUID>(team)) {
-                if (real(bot)) continue;
-                int other = pickTeam(i);
-                if (other < 0) break;
-                team.remove(bot);
-                seat(bot, other);
-                return i;
-            }
+            boolean fits = together ? team.stream().anyMatch(m -> Party.of(m) == party)
+                    // nobody sits down beside a party that is still coming in
+                    : team.stream().anyMatch(this::real) && team.stream().noneMatch(m -> Party.of(m) != null && Party.of(m).size() > 1);
+            if (fits && makeRoom(i, 1)) return i;
         }
+        if (!together) return -1;
+        int empty = emptyTeam();
+        if (empty >= 0) return empty;
+        for (int i = 0; i < spawns.size(); i++)
+            if (teams.get(i).stream().noneMatch(this::real) && makeRoom(i, Math.min(teamSize, party.size()))) return i;
         return -1;
+    }
+
+    private int emptyTeam() {
+        List<Integer> empty = new ArrayList<Integer>();
+        for (int i = 0; i < spawns.size(); i++) if (teams.get(i).isEmpty()) empty.add(i);
+        return empty.isEmpty() ? -1 : empty.get(random.nextInt(empty.size()));
+    }
+
+    /** This many free places on a team, by moving bots to other ones. */
+    private boolean makeRoom(int team, int places) {
+        for (UUID bot : new ArrayList<UUID>(teams.get(team))) {
+            if (teamSize - teams.get(team).size() >= places) return true;
+            if (real(bot)) continue;
+            int other = pickTeam(team);
+            if (other < 0) break;
+            teams.get(team).remove(bot);
+            seat(bot, other);
+        }
+        return teams.get(team).size() < teamSize;
     }
 
     private boolean real(UUID id) {
@@ -487,6 +558,15 @@ public final class SkywarsGame implements LatticeGame {
         } catch (Throwable t) { return "\u00a77" + p.getUsername(); }
     }
 
+    /** The name as the kill feed has it: in the rank's colour, without the rank. */
+    private String plainName(UUID id) {
+        if (teamSize > 1) return coloredName(id);
+        Player p = online(id);
+        if (p == null) return "\u00a77?";
+        String prefix = Profiles.get(p).rank == Rank.NONE ? "" : Profiles.get(p).prefix();
+        return (prefix.length() > 1 && prefix.charAt(0) == '\u00a7' ? prefix.substring(0, 2) : "\u00a77") + p.getUsername();
+    }
+
     String coloredName(UUID id) {
         Player p = online(id);
         String name = p == null ? "?" : p.getUsername();
@@ -528,7 +608,7 @@ public final class SkywarsGame implements LatticeGame {
                 .withCustomName(Component.text("\u00a7aKit Selector \u00a77(Right Click)"))
                 .withLore(Component.text("\u00a77Right-click to select a kit!")));
         p.getInventory().setItemStack(8, ItemStack.of(Material.RED_BED)
-                .withCustomName(Component.text("\u00a7c\u00a7lLeave \u00a77(Right Click)"))
+                .withCustomName(Component.text("\u00a7c\u00a7lReturn to Lobby \u00a77(Right Click)"))
                 .withLore(Component.text("\u00a77Right-click to leave to the lobby!")));
         if (teamSize > 1) {
             String col = teamColor(p.getUuid());
@@ -566,14 +646,18 @@ public final class SkywarsGame implements LatticeGame {
             }
             victim.getInventory().clear();
         }
-        String msg = cause.message(coloredName(victimId), killerId == null ? null : coloredName(killerId));
+        String msg = cause.message(plainName(victimId), killerId == null ? null : plainName(killerId));
         if (msg != null) broadcast(msg);
 
         if (killerId != null) {
             kills.put(killerId, kills(killerId) + 1);
             if (killer != null) {
-                killer.sendMessage(Component.text("\u00a76\u00a7l+ " + (insane ? 15 : 10) + " Coins! \u00a7r\u00a77(Kill)"));
-                killer.sendMessage(Component.text("\u00a7b+ 1 Soul!"));
+                killer.sendMessage(Component.text("\u00a76+" + killCoins() + " coins! (Kill)"));
+                killer.sendMessage(Component.text("\u00a7b+2 SkyWars Experience (Kill)"));
+                killer.sendMessage(Component.text("\u00a7b+1 Soul"));
+                // what every killer gets: strength at once, and health back
+                killer.addEffect(new Potion(PotionEffect.STRENGTH, 0, teamSize > 1 ? 40 : 100));
+                killer.addEffect(new Potion(PotionEffect.REGENERATION, 0, 200));
                 Sounds.play(killer, Sounds.SUCCESSFUL_HIT);
             }
             try {
@@ -583,6 +667,9 @@ public final class SkywarsGame implements LatticeGame {
             } catch (Throwable ignored) { }
             if (killer != null) Cosmetics.killEffect(killerId, arena.instance(), at, false);
         }
+        for (Map.Entry<UUID, Integer> e : hurtBy.getOrDefault(victimId, Map.of()).entrySet())
+            if (!e.getKey().equals(killerId) && alive.contains(e.getKey()) && ticks - e.getValue() <= CREDIT_TICKS && killerId != null) assist(e.getKey());
+        hurtBy.remove(victimId);
         GameEvents.fire(new GameKillEvent(eventView, victim, killer, true));
         lastAttacker.remove(victimId);
         lastAttackerTick.remove(victimId);
@@ -595,9 +682,28 @@ public final class SkywarsGame implements LatticeGame {
             }
             Titles.show(victim, "\u00a7c\u00a7lYOU DIED!", "\u00a77You are now a spectator!", 5, 50, 15);
         }
+        updateBoards();
         checkWin();
         return state == State.ENDING;
     }
+
+    private int killCoins() { return insane ? 25 : 10; }
+    private int winCoins() { return insane ? 100 : 50; }
+    private static final int ASSIST_COINS = 5;
+
+    private void assist(UUID id) {
+        assists.merge(id, 1, Integer::sum);
+        Player p = online(id);
+        if (p == null || Lobby.isBot(p)) return;
+        Profiles.Profile pr = Profiles.get(p);
+        pr.swCoins += ASSIST_COINS;
+        pr.addSkywarsExp(1);
+        Profiles.save();
+        p.sendMessage(Component.text("\u00a76+" + ASSIST_COINS + " coins! (Assist)"));
+        p.sendMessage(Component.text("\u00a7b+1 SkyWars Experience (Assist)"));
+    }
+
+    private void updateBoards() { for (SkywarsScoreboard board : boards.values()) board.update(); }
 
     private void dropAt(Pos at, ItemStack stack) {
         DroppedItemEntity item = new DroppedItemEntity(stack);
@@ -645,6 +751,9 @@ public final class SkywarsGame implements LatticeGame {
         p.getInventory().setItemStack(0, ItemStack.of(Material.COMPASS)
                 .withCustomName(Component.text("\u00a7a\u00a7lTeleporter \u00a77(Right Click)"))
                 .withLore(Component.text("\u00a77Right-click to spectate players!")));
+        p.getInventory().setItemStack(4, ItemStack.of(Material.COMPARATOR)
+                .withCustomName(Component.text("\u00a7b\u00a7lSpectator Settings \u00a77(Right Click)"))
+                .withLore(Component.text("\u00a77Right-click to change your settings!")));
         p.getInventory().setItemStack(7, ItemStack.of(Material.PAPER)
                 .withCustomName(Component.text("\u00a7b\u00a7lPlay Again \u00a77(Right Click)"))
                 .withLore(Component.text("\u00a77Right-click to play another game!")));
@@ -655,6 +764,7 @@ public final class SkywarsGame implements LatticeGame {
 
     private void cleanupPlayer(Player p) {
         if (p == null) return;
+        hideBoard(p);
         p.setInvisible(false);
         p.setAllowFlying(false);
         p.setFlying(false);
@@ -707,11 +817,12 @@ public final class SkywarsGame implements LatticeGame {
         lastAttacker.put(victim, attacker);
         lastAttackerTick.put(victim, ticks);
         lastHitProjectile.put(victim, projectile);
+        hurtBy.computeIfAbsent(victim, k -> new LinkedHashMap<UUID, Integer>()).put(attacker, ticks);
     }
 
     public UUID recentAttacker(UUID victim) {
         Integer at = lastAttackerTick.get(victim);
-        if (at == null || ticks - at > 10 * 20) return null;
+        if (at == null || ticks - at > CREDIT_TICKS) return null;
         UUID id = lastAttacker.get(victim);
         return id != null && alive.contains(id) ? id : null;
     }
@@ -810,15 +921,15 @@ public final class SkywarsGame implements LatticeGame {
         long protectUntil = System.currentTimeMillis() + 5000L;
         for (UUID id : players) fallProtect.put(id, protectUntil);
         String goal = teamSize > 1 ? "eliminate every other team." : "eliminate every other player.";
-        String bar = "\u00a7a\u00a7l" + "\u2500".repeat(40);
+        String bar = HypixelFormat.BAR;
         List<String> banner = new ArrayList<String>();
         banner.add(bar);
-        banner.add("\u00a7f\u00a7lSkyWars");
+        banner.add(HypixelFormat.center("\u00a7f\u00a7lSkyWars"));
         banner.add("");
-        banner.add("\u00a7e\u00a7lGather resources and equipment on your");
-        banner.add("\u00a7e\u00a7lisland in order to " + goal);
-        banner.add("\u00a7e\u00a7lGo to the center island for special chests");
-        banner.add("\u00a7e\u00a7lwith special items!");
+        banner.add(HypixelFormat.center("\u00a7e\u00a7lGather resources and equipment on your"));
+        banner.add(HypixelFormat.center("\u00a7e\u00a7lisland in order to " + goal));
+        banner.add(HypixelFormat.center("\u00a7e\u00a7lGo to the center island for special chests"));
+        banner.add(HypixelFormat.center("\u00a7e\u00a7lwith special items!"));
         banner.add("");
         banner.add(bar);
         for (UUID id : players) {
@@ -847,7 +958,13 @@ public final class SkywarsGame implements LatticeGame {
             Cosmetics.applySkywarsPerk(p.getInventory(), id);
             io.github.term4.polyp.mechanics.damage.types.fall.FallDamage.resetFallDistance(p);
             for (String line : banner) p.sendMessage(Component.text(line));
-            if (teamSize <= 1) p.sendMessage(Component.text("\u00a7eTeaming is not allowed in Solo mode!"));
+            p.sendMessage(Component.text("\u00a7eCages opened! \u00a7cFIGHT!"));
+            if (teamSize <= 1) p.sendMessage(Component.text("\u00a7cTeaming is not allowed in Solo mode!"));
+            else {
+                int team = teamIndex(id);
+                p.sendMessage(Component.text("\u00a7eTeam #" + (team + 1) + ": \u00a7f" + String.join("\u00a7e, \u00a7f",
+                        teams.get(team).stream().map(this::online).filter(java.util.Objects::nonNull).map(Player::getUsername).toList())));
+            }
             Titles.show(p, "\u00a7eCages opened! \u00a7cFIGHT!", "", 5, 30, 10);
             Sounds.play(p, Sounds.ENDERDRAGON_GROWL);
         }
@@ -862,7 +979,10 @@ public final class SkywarsGame implements LatticeGame {
 
     public void tick() {
         ticks++;
-        if (secondHook != null && ticks % 20 == 0) secondHook.run();
+        if (ticks % 20 == 0) {
+            updateBoards();
+            chestClocks();
+        }
         voidCheck();
         if (ticks % 20 == 0) {
             for (UUID id : players) {
@@ -878,7 +998,7 @@ public final class SkywarsGame implements LatticeGame {
             if (countdown > 0 && countdown % 20 == 0) {
                 int sec = countdown / 20;
                 if (sec == 20 || sec == 15 || sec == 10 || sec <= 5) {
-                    String c = sec <= 5 ? "\u00a7c" : sec <= 10 ? "\u00a76" : "\u00a7e";
+                    String c = sec <= 5 ? "\u00a7c" : "\u00a7a";
                     broadcast("\u00a7eThe game starts in " + c + sec + "\u00a7e second"
                             + (sec == 1 ? "" : "s") + "!");
                     if (sec <= 10) {
@@ -898,21 +1018,12 @@ public final class SkywarsGame implements LatticeGame {
         if (state == State.PLAYING) {
             playingTicks++;
             int seconds = playingTicks / 20;
-            for (int at : REFILL_AT) {
-                if (seconds == at) {
-                    refillAll();
-                    for (UUID id : players) {
-                        Player p = online(id);
-                        if (p == null) continue;
-                        p.sendMessage(Component.text("\u00a7aChests have been refilled!"));
-                        Titles.show(p, "", "\u00a7eChests refilled!", 5, 40, 10);
-                        Sounds.play(p, Sounds.CHEST_OPEN);
-                    }
-                }
+            if (playingTicks % 20 == 0) {
+                for (int at : refillAt) if (seconds == at) refill(at == refillAt[refillAt.length - 1]);
+                if (seconds >= doomAt && (seconds - doomAt) % dragonEvery == 0) spawnDragon(seconds == doomAt);
             }
-            if (seconds == DOOM_AT) spawnDoom();
-            if (seconds >= END_AT) endGame(-1);
-            if (doomDragon != null && !doomDragon.isRemoved() && ticks % 10 == 0) tickDoom();
+            for (DragonFlight d : dragons) d.tick();
+            if (seconds >= drawAt) endGame(-1);
         } else if (state == State.ENDING) {
             if (!finished && ticks % 20 == 0) {
                 int endSeconds = endAt > 0 ? (int) Math.max(0, (endAt - ticks) / 20) : 0;
@@ -941,46 +1052,59 @@ public final class SkywarsGame implements LatticeGame {
         }
     }
 
-    private void spawnDoom() {
-        if (doomDragon != null && !doomDragon.isRemoved()) return;
-        Pos mid = midPoint();
-        doomDragon = new Entity(EntityType.ENDER_DRAGON);
-        doomDragon.setNoGravity(true);
-        doomDragon.setCustomName(Component.text("Ender Dragon"));
-        doomDragon.setInstance(arena.instance(), new Pos(mid.x(), mid.y() + 25, mid.z()));
+    private void refill(boolean last) {
+        refillAll();
+        if (last && refillAt.length > 1) for (Spot s : spots) {
+            List<Integer> free = new ArrayList<Integer>();
+            for (int i = 0; i < s.chest().getSize(); i++) if (s.chest().getItemStack(i).isAir()) free.add(i);
+            if (!free.isEmpty()) s.chest().setItemStack(free.get(random.nextInt(free.size())), ItemStack.of(Material.ENDER_PEARL));
+        }
         for (UUID id : players) {
             Player p = online(id);
             if (p == null) continue;
-            p.sendMessage(Component.text("\u00a7c\u00a7lDOOM! \u00a7eThe Ender Dragon has spawned!"));
-            Titles.show(p, "\u00a7c\u00a7lDOOM!", "\u00a7eThe Ender Dragon has spawned!", 5, 50, 10);
+            p.sendMessage(Component.text("\u00a7eChests have been refilled!"));
+            Titles.show(p, "", "\u00a7eChests have been refilled!", 5, 40, 10);
+            Sounds.play(p, Sounds.CHEST_OPEN);
+        }
+    }
+
+    private void spawnDragon(boolean first) {
+        if (dragons.size() >= MOST_DRAGONS) return;
+        dragons.add(new DragonFlight(arena.instance(), midPoint(), this::fighters));
+        for (UUID id : players) {
+            Player p = online(id);
+            if (p == null) continue;
+            if (first) {
+                p.sendMessage(Component.text("\u00a7c\u00a7lDOOM! \u00a7eThe Ender Dragons are coming!"));
+                Titles.show(p, "\u00a7c\u00a7lDOOM!", "\u00a7eThe Ender Dragons are coming!", 5, 50, 10);
+            }
             Sounds.play(p, Sounds.ENDERDRAGON_GROWL);
         }
     }
 
-    private void tickDoom() {
-        Pos mid = midPoint();
-        Pos cur = doomDragon.getPosition();
-        Player best = null;
-        double bestD = 90 * 90;
+    private List<Player> fighters() {
+        List<Player> out = new ArrayList<Player>();
         for (UUID id : alive) {
-            Player p = online(id);
-            if (p == null) continue;
-            double d = p.getPosition().distance(cur);
-            if (d < bestD) { bestD = d; best = p; }
+            Player p = MinecraftServerPlayers.byUuid(id);
+            if (p != null && p.getInstance() == arena.instance()) out.add(p);
         }
-        Pos next;
-        if (best != null) {
-            double dx = best.getPosition().x() - cur.x();
-            double dy = best.getPosition().y() + 2 - cur.y();
-            double dz = best.getPosition().z() - cur.z();
-            double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (len < 1e-4) return;
-            next = new Pos(cur.x() + dx / len, cur.y() + dy / len, cur.z() + dz / len, cur.yaw(), cur.pitch());
-        } else {
-            double a = ticks / 40.0;
-            next = new Pos(mid.x() + Math.cos(a) * 20, mid.y() + 20, mid.z() + Math.sin(a) * 20, cur.yaw(), cur.pitch());
+        return out;
+    }
+
+    /** A looted chest says above it when there is something in it again. */
+    private void chestClocks() {
+        if (state != State.PLAYING) return;
+        int s = playingTicks / 20, next = -1;
+        for (int at : refillAt) if (s < at) { next = at; break; }
+        if (next < 0) return;
+        String text = "\u00a7a" + clock(next - s);
+        for (Spot spot : spots) {
+            if (!looted.contains(spot.chest()) || chests.getAt(spot.x(), spot.y(), spot.z()) == null) continue;
+            var timer = chestTimers.get(spot.chest());
+            if (timer != null) timer.setLine(0, text);
+            else if (spot.chest().getViewers().isEmpty()) chestTimers.put(spot.chest(), new net.h2020.api.npc.Hologram(arena.instance(),
+                    new Pos(spot.x() + 0.5, spot.y() + 1.2, spot.z() + 0.5), List.of(text)));
         }
-        doomDragon.teleport(next);
     }
 
     private void endGame(int winnerTeamIndex) {
@@ -990,24 +1114,19 @@ public final class SkywarsGame implements LatticeGame {
         }
         setState(State.ENDING);
         endAt = ticks + END_TICKS;
-        if (doomDragon != null) { doomDragon.remove(); doomDragon = null; }
+        clearDragons();
         // VICTORY / GAME OVER titles + summary
         List<String> block = new ArrayList<String>();
-        String bar = "\u00a7a\u00a7l" + "\u2500".repeat(40);
-        block.add(bar);
-        block.add("\u00a7f\u00a7lSkyWars");
+        block.add(HypixelFormat.BAR);
+        block.add(HypixelFormat.center("\u00a7f\u00a7lSkyWars"));
         block.add("");
-        if (winnerTeamIndex < 0 || winnerTeamIndex >= teams.size()) {
-            block.add("\u00a7eWinner \u00a77- \u00a77Nobody");
-        } else {
-            StringBuilder names = new StringBuilder();
-            for (UUID m : teams.get(winnerTeamIndex)) {
-                if (names.length() > 0) names.append("\u00a77, ");
-                names.append(coloredName(m));
-            }
-            block.add("\u00a7e" + (teams.get(winnerTeamIndex).size() > 1 ? "Winners" : "Winner")
-                    + " \u00a77- " + names);
+        String names = "\u00a77Nobody";
+        boolean many = false;
+        if (winnerTeamIndex >= 0 && winnerTeamIndex < teams.size()) {
+            many = teams.get(winnerTeamIndex).size() > 1;
+            names = String.join("\u00a77, ", teams.get(winnerTeamIndex).stream().map(this::rankName).toList());
         }
+        block.add(HypixelFormat.center((many ? "\u00a7e\u00a7lWinners: " : "\u00a7e\u00a7lWinner: ") + "\u00a77" + names));
         block.add("");
         List<Map.Entry<UUID, Integer>> top = new ArrayList<Map.Entry<UUID, Integer>>(kills.entrySet());
         top.sort((a, b) -> Integer.compare(b.getValue(), a.getValue()));
@@ -1015,11 +1134,11 @@ public final class SkywarsGame implements LatticeGame {
         int shown = 0;
         for (Map.Entry<UUID, Integer> e : top) {
             if (shown >= 3 || e.getValue() <= 0) break;
-            block.add(labels[shown] + "\u00a77 - " + coloredName(e.getKey()) + "\u00a77 - " + e.getValue());
+            block.add(HypixelFormat.center(labels[shown] + " \u00a77- " + rankName(e.getKey()) + " \u00a77- " + e.getValue()));
             shown++;
         }
         if (shown > 0) block.add("");
-        block.add(bar);
+        block.add(HypixelFormat.BAR);
         lastSummary.clear();
         lastSummary.addAll(block);
         GameModes.Mode mode = modeId != null ? GameModes.byId(modeId)
@@ -1034,7 +1153,8 @@ public final class SkywarsGame implements LatticeGame {
             if (isWinner) {
                 Titles.show(p, "\u00a76\u00a7lVICTORY!", "\u00a77" + (teamSize > 1 ? "Your team was the last one standing!"
                         : "You were the last man standing!"), 5, 80, 20);
-                p.sendMessage(Component.text("\u00a76\u00a7l+ " + (insane ? 50 : 20) + " Coins! \u00a7r\u00a77(Win)"));
+                p.sendMessage(Component.text("\u00a76+" + winCoins() + " coins! (Win)"));
+                p.sendMessage(Component.text("\u00a7b+10 SkyWars Experience (Win)"));
                 Sounds.play(p, Sounds.LEVEL_UP);
                 Cosmetics.victoryDance(p);
             } else {
@@ -1045,20 +1165,25 @@ public final class SkywarsGame implements LatticeGame {
                         winnerTeamIndex < 0 ? "\u00a77Nobody won this time!" : winName + "\u00a77 won the game!",
                         5, 80, 20);
             }
+            if (!Lobby.isBot(p)) rewards(p, isWinner);
             PlayAgainFlow.giveAndPrompt(p, isWinner, false);
         }
-        // award winner victory dance and save profile stats: StatsListener handles wins on the ENDING event
-        if (winnerTeamIndex >= 0 && winnerTeamIndex < teams.size()) {
-            for (UUID id : teams.get(winnerTeamIndex)) {
-                if (!alive.contains(id)) continue;
-                try {
-                    Profiles.Profile pr = Profiles.get(id);
-                    pr.addSkywarsExp(10);
-                    Profiles.save();
-                } catch (Throwable ignored) { }
-            }
-        }
-        broadcast("\u00a7c\u00a7lGAME OVER!");
+    }
+
+    /** What the round brought somebody, all in one block. The profile has it already. */
+    private void rewards(Player p, boolean won) {
+        int k = kills(p.getUuid()), a = assists.getOrDefault(p.getUuid(), 0);
+        List<String> out = new ArrayList<String>();
+        out.add(HypixelFormat.BAR);
+        out.add(HypixelFormat.center("\u00a7f\u00a7lReward Summary"));
+        out.add("");
+        out.add("  \u00a77You earned");
+        out.add("    \u2022 \u00a76" + (k * killCoins() + a * ASSIST_COINS + (won ? winCoins() : 0)) + " SkyWars Coins");
+        out.add("    \u2022 \u00a7b" + (k * 2 + a + (won ? 10 : 0)) + " SkyWars Experience");
+        if (k > 0) out.add("    \u2022 \u00a7b" + k + " Soul" + (k == 1 ? "" : "s"));
+        out.add("");
+        out.add(HypixelFormat.BAR);
+        for (String line : out) p.sendMessage(Component.text(line));
     }
 
     private String colorForTeam(int island) {
@@ -1083,13 +1208,12 @@ public final class SkywarsGame implements LatticeGame {
 
     private void finishOnce() {
         finished = true;
-        if (doomDragon != null) { doomDragon.remove(); doomDragon = null; }
+        clearDragons();
         // everybody in the world, those who only watch too
         for (Player p : new ArrayList<Player>(arena.instance().getPlayers())) {
             cleanupPlayer(p);
             Lobby.send(p);
         }
-        if (secondHook != null) { }
         stop();
     }
 
@@ -1100,6 +1224,13 @@ public final class SkywarsGame implements LatticeGame {
     public void refillAll() {
         refills++;
         looted.clear();
+        chestTimers.values().forEach(net.h2020.api.npc.Hologram::remove);
+        chestTimers.clear();
+        // a chest that was broken is back
+        for (Spot s : spots) if (chests.getAt(s.x(), s.y(), s.z()) == null) {
+            arena.instance().setBlock(s.x(), s.y(), s.z(), Block.CHEST.withHandler(chests));
+            chests.put(s.x(), s.y(), s.z(), s.chest());
+        }
         java.util.Random r = new java.util.Random();
         for (List<net.minestom.server.inventory.Inventory> invs : islandInvs)
             ChestFiller.fillIsland(invs, SkywarsLoot.island(insane), r);
@@ -1140,10 +1271,17 @@ public final class SkywarsGame implements LatticeGame {
         }
     }
 
+    /** A chest of the map, there or broken. */
+    private record Spot(int x, int y, int z, net.minestom.server.inventory.Inventory chest) { }
+    private final List<Spot> spots = new ArrayList<Spot>();
+    private final Map<net.minestom.server.inventory.AbstractInventory, net.h2020.api.npc.Hologram> chestTimers =
+            new java.util.IdentityHashMap<net.minestom.server.inventory.AbstractInventory, net.h2020.api.npc.Hologram>();
+
     private void placeChest(double[] p, net.minestom.server.inventory.Inventory inv) {
         int x = (int) Math.floor(p[0]), y = (int) Math.floor(p[1]), z = (int) Math.floor(p[2]);
         arena.instance().setBlock(x, y, z, Block.CHEST.withHandler(chests));
         chests.put(x, y, z, inv);
+        spots.add(new Spot(x, y, z, inv));
     }
 
     public void chestOpened(net.minestom.server.inventory.AbstractInventory inv) {
@@ -1154,6 +1292,9 @@ public final class SkywarsGame implements LatticeGame {
         net.minestom.server.inventory.Inventory inv = chestAt(x, y, z);
         return inv != null && looted.contains(inv);
     }
+
+    /** The chest at this block is gone, as if somebody had mined it. */
+    void breakChest(net.minestom.server.coordinate.Point at) { chests.remove(at.blockX(), at.blockY(), at.blockZ()); }
 
     /** How many chests this game filled, for a diagnostic. */
     public int chestCount() { return chests == null ? 0 : chests.count(); }
