@@ -243,21 +243,24 @@ public final class BedwarsGame implements LatticeGame {
         Pos cached = teamChestBlocks.get(team);
         if (cached != null && isChestBlock(arena.instance().getBlock(cached.blockX(), cached.blockY(), cached.blockZ())))
             return cached;
-        Pos c = beds.get(team);
-        if (c == null) c = teamSpawn(team);
+        // the chest nearest to where the team starts; the bed can be far away from both
+        Pos c = teamSpawn(team);
+        if (c == null) c = beds.get(team);
         if (c == null) return null;
-        int cx = (int) Math.floor(c.x()), cy = (int) Math.floor(c.y()), cz = (int) Math.floor(c.z());
-        for (int y = cy - 6; y <= cy + 6; y++)
-            for (int x = cx - 14; x <= cx + 14; x++)
-                for (int z = cz - 14; z <= cz + 14; z++) {
+        Pos found = null;
+        for (int y = c.blockY() - 6; y <= c.blockY() + 6; y++)
+            for (int x = c.blockX() - 16; x <= c.blockX() + 16; x++)
+                for (int z = c.blockZ() - 16; z <= c.blockZ() + 16; z++) {
                     if (!arena.instance().isChunkLoaded(x >> 4, z >> 4)) continue;
-                    if ("minecraft:chest".equals(arena.instance().getBlock(x, y, z).name())) {
-                        Pos found = new Pos(x, y, z);
-                        teamChestBlocks.put(team, found);
-                        bindChestAt(x, y, z);
-                        return found;
-                    }
+                    if (!"minecraft:chest".equals(arena.instance().getBlock(x, y, z).name())) continue;
+                    Pos at = new Pos(x, y, z);
+                    if (found == null || at.add(0.5, 0, 0.5).distanceSquared(c) < found.add(0.5, 0, 0.5).distanceSquared(c)) found = at;
                 }
+        if (found != null) {
+            teamChestBlocks.put(team, found);
+            bindChestAt(found.blockX(), found.blockY(), found.blockZ());
+            return found;
+        }
         return null;
     }
 
