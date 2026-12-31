@@ -1032,6 +1032,23 @@ Gaps/limits:
   particles, world border, levitation, combat packet, cooldown indicator, view distance/inventory slot/resource
   pack/transfer, chunk sections above 255) stay documented as known gaps above.
 
+## Players among themselves: parties, friends, chat, settings
+
+- `Social` holds what the four share: names with rank, framed lines, clickable text, and `command(...)`, which registers a
+  command that takes any words. `Chat.install` registers all of them (`/party /p /pc /friend /f /fl /msg /r /boop /chat
+  /ac /block /status`) and listens to joining, leaving and talking.
+- `Party` lives in memory. `GameStart.together` is the one place where a party matters for queueing: it asks
+  `Party.denial`, sends the leader first (`BotSeats.bring` makes the queue look for that many free seats) and takes the
+  others along with `enter`. Games keep a party on one team: `BedwarsGame.assignWaitingTeams`,
+  `SkywarsGame.besideSomebody`. A party with "private" on gets a game made with `makePrivate`, which the queue and the
+  bots skip.
+- `FriendList` and the block list are kept in the profile (`data: social/...`), both sides change together.
+- `Prefs` lists every switch and privacy level; `SettingsMenu` shows them. A new switch is one line in `Prefs.Toggle`,
+  one `toggle(...)` in the menu and one `Prefs.on(...)` where it matters.
+- Bots: never invited, befriended or written to; `Prefs.allows` and `Party.invite` refuse them.
+- Tests: play parts `party`, `partyplay`, `friends`, `settings`, `sky`, `npcs`, `holograms`, `hurt`
+  (`-Dlattice.play=...`), all through 1.8 connections.
+
 ## Still on `main` (Bukkit)
 
 Player-skin NPCs (packet-level; Minestom NPCs are player-skin entities on fake connections), the practice

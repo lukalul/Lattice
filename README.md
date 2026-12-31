@@ -41,6 +41,7 @@ These are the features that stand out, compared to [the original](https://github
 - More realistic bot behaviour (including some ML components).
 - Map importing done in-game with Java, instead of being a Python component.
 - An in-game, easy-to-use map editor.
+- Parties, friends, private messages and settings (`/party`, `/friend`, `/msg`, `/settings`); [what they do, and how Lattice compares with HypixelRecreation](docs/hypixel-recreation.md).
 
 ## TO-DO list
 

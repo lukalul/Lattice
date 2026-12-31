@@ -21,3 +21,12 @@ loaded world into a map template,
 `/h2020 mapimportdir <folder> [bedwars|skywars] [tag,tag]` does a whole pack of world folders one map per second,
 `/h2020 maptag <map> <tag,tag|->` rewrites a map's tags and `/h2020 tags` lists them.
 </details>
+
+## Parties, friends and settings
+
+`/party` (`/p`) takes friends along into a game: whoever leads it picks the game, bots give up their seats, and in team
+games everybody lands on one team. `/friend` (`/f`) keeps a list with requests, best friends and nicknames, `/msg` and
+`/r` send private messages, `/block` keeps somebody away. `/settings` holds the options for all of it; every one of them
+changes something in the game.
+
+What there is in detail, and what is left out, is in [docs/hypixel-recreation.md](docs/hypixel-recreation.md).
