@@ -1,8 +1,8 @@
-Polyp, https://github.com/TennacleCore/Polyp, commit 5774ef78f6d96a0c7e6b15dd7084746dda44daf2 (28 Dec 2026)
-Built unchanged with JDK 25: gradlew :core:jar :world:jar
+Polyp 0.4.0, https://github.com/TennacleCore/Polyp/releases/tag/v0.5.0 (the tag says 0.5.0, the jars 0.4.0),
+commit 6277387 (1 Jan 2027). The jars of that release, unchanged.
 
-776dd568a57ecc74e372a61b392b4deb9e043151f3080e043261ee9492a57267  polyp-0.3.1-5774ef7.jar
-703813066e367a04251c3511b92f144646f0a047a959a7dbc73316fe942f675f  polyp-world-0.3.1-5774ef7.jar
+d622192ff6c1364c19efe76056d2bfc30094edab0dd8824d3b996c7e715acd47  polyp-0.4.0.jar
+bb37f795beb641376e8865bbd8782002fdfcc74fdc9f4055f63aec4046ee502e  polyp-world-0.4.0.jar
 
 MIT License
 

@@ -679,10 +679,10 @@ run it — it is extremely heavy.
 
 ## PvP library
 
-[Polyp](https://github.com/TennacleCore/Polyp) (MIT) does the fighting. It publishes no nightlies and its last release is
-0.3.0, so `libs/` holds its master of 28 December 2026 (commit `5774ef78`, version 0.3.1), built unchanged against the
-same Minestom; `libs/polyp.txt` has checksums and licence. To move on: check out the new commit, `gradlew :core:jar
-:world:jar`, replace the two jars, their names in `modules/core/build.gradle` and the text file, run all tests.
+[Polyp](https://github.com/TennacleCore/Polyp) (MIT) does the fighting. `libs/` holds the two jars of its
+0.4.0 release (1 January 2027, tagged `v0.5.0` there), which is made for the same Minestom and is not on Maven Central;
+`libs/polyp.txt` has checksums and licence. To move on: replace the two jars, their names in `modules/core/build.gradle`
+and the text file, run all tests.
 
 `Pvp` sets it up: the `HYPIXEL_BEDWARS` preset with the 1.8 behaviour for newer clients and the fixes for old ones. Ours
 are only: arrows with a damage type of their own (`ArrowDamage`), no fall damage in the main lobby and for ghosts, TNT lit

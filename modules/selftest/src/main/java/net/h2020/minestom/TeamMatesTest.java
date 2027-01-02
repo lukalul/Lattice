@@ -213,8 +213,7 @@ final class TeamMatesTest {
                 default -> { }
             }
             int blows = 0;
-            // poison is an effect that takes no health here
-            boolean quiet = state.equals("nothing") || state.equals("poison"), seen = quiet;
+            boolean quiet = state.equals("nothing"), seen = quiet;
             for (int i = 0; i < 3; i++) {
                 float before = byOther + byFoe;
                 if (!quiet && (i == 0 || !state.equals("a fall") && !state.equals("an opponent's fist") && !state.equals("hunger"))) {
