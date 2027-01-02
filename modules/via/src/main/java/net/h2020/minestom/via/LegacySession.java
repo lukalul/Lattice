@@ -1,5 +1,7 @@
 package net.h2020.minestom.via;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.kyori.adventure.text.Component;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Point;
@@ -211,14 +213,8 @@ final class LegacySession {
                 String address = r.readString();
                 int port = r.readUnsignedShort();
                 int next = r.readVarInt();
-                if (protocol != 47) {
-                    // Only the 1.8 protocol is supported by this layer.
-                    if (next == 1) {
-                        clientState = ClientState.STATUS;
-                    } else {
-                        sendLoginDisconnect("Only Minecraft 1.8 (protocol 47) is supported by this server.");
-                        close();
-                    }
+                if (protocol != 47 && next != 1) { // only 1.8 can be translated; the server list is the same for all
+                    loginDisconnectText("This server is played with Minecraft 1.8.9. Please start that version and join again.");
                     return;
                 }
                 ClientHandshakePacket.Intent intent = next == 1
@@ -326,11 +322,30 @@ final class LegacySession {
 
     private void handleBackendPacket(byte[] payload) throws Exception {
         switch (modernState) {
-            case STATUS -> sendLegacyPayload(payload);
+            case STATUS -> sendLegacyPayload(asOld(payload));
             case LOGIN -> handleLoginPacket(payload);
             case CONFIGURATION -> handleConfigurationPacket(payload);
             case PLAY -> handlePlayPacket(payload);
             default -> { }
+        }
+    }
+
+    /** The server list entry, which has to name the version that can join and not the one behind this layer. */
+    private static byte[] asOld(byte[] payload) {
+        Wire.Reader r = new Wire.Reader(payload);
+        if (r.readVarInt() != 0) return payload;
+        try {
+            JsonObject entry = JsonParser.parseString(r.readString()).getAsJsonObject();
+            JsonObject version = new JsonObject();
+            version.addProperty("name", "1.8.9");
+            version.addProperty("protocol", 47);
+            entry.add("version", version);
+            Wire.Writer w = new Wire.Writer();
+            w.writeVarInt(0);
+            w.writeString(entry.toString());
+            return w.toByteArray();
+        } catch (RuntimeException e) {
+            return payload;
         }
     }
 

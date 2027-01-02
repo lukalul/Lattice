@@ -539,7 +539,13 @@ final class PlayTest {
             for (int slot = 9; slot < 45; slot++) if (c.own.getOrDefault(slot, -1) == (m == Material.GOLDEN_CARROT ? 396 : 35)) now[2] += c.amounts.getOrDefault(slot, 0);
             return now[0] == hand && now[1] == ground && now[2] == hand;
         }, 5);
-        check(now[0] == hand && now[1] == ground && now[2] == hand, what + ": has " + now[0] + " of " + hand + ", client shows " + now[2] + ", on the ground " + now[1] + " of " + ground);
+        check(now[0] == hand && now[1] == ground && now[2] == hand, what + ": has " + now[0] + " of " + hand + ", client shows " + now[2] + ", on the ground " + now[1] + " of " + ground + ", others have " + elsewhere(p, g, name));
+    }
+
+    private static int elsewhere(Player p, BedwarsGame g, String name) {
+        int n = 0;
+        for (Player o : g.instance().getPlayers()) if (o != p) n += count(o, name);
+        return n;
     }
 
     private static int lying(BedwarsGame g, Material m) {
@@ -922,6 +928,11 @@ final class PlayTest {
     }
 
     /** What a broken or unfriendly client does: nonsense, sizes that are not true, silence, a name already in use. */
+    private static int varInt(java.io.DataInputStream in) throws java.io.IOException {
+        int n = 0;
+        for (int shift = 0; ; shift += 7) { int b = in.readUnsignedByte(); n |= (b & 127) << shift; if (b < 128) return n; }
+    }
+
     private static void rough() throws Exception {
         String bind = System.getProperty("lattice.via.bind");
         int port = Integer.parseInt(bind.substring(bind.lastIndexOf(':') + 1));
@@ -949,6 +960,25 @@ final class PlayTest {
                 closed = true;
             }
             check(closed, "rough: nonsense " + i + " is hung up on");
+        }
+
+        // another version: the list says which one fits, and whoever joins anyway is told in words their game can read
+        for (int next = 1; next <= 2; next++) {
+            try (java.net.Socket s = new java.net.Socket("127.0.0.1", port)) {
+                s.setSoTimeout(5000);
+                s.getOutputStream().write(new byte[]{8, 0, (byte) 0x8B, 6, 1, 'x', 0, 1, (byte) next});
+                if (next == 1) s.getOutputStream().write(new byte[]{1, 0});
+                s.getOutputStream().flush();
+                var in = new java.io.DataInputStream(s.getInputStream());
+                int length = varInt(in), id = varInt(in);
+                byte[] text = new byte[varInt(in)];
+                in.readFully(text);
+                var json = com.google.gson.JsonParser.parseString(new String(text, java.nio.charset.StandardCharsets.UTF_8));
+                check(length > text.length && id == 0 && json.isJsonObject() && (next == 1
+                                ? json.getAsJsonObject().getAsJsonObject("version").get("protocol").getAsInt() == 47
+                                : json.getAsJsonObject().get("text").getAsString().contains("1.8.9")),
+                        "rough: a newer version " + (next == 1 ? "in the server list" : "that joins") + " reads " + json.toString().substring(0, Math.min(160, json.toString().length())));
+            }
         }
 
         java.util.List<java.net.Socket> silent = new java.util.ArrayList<>();
