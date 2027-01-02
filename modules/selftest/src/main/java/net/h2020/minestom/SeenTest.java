@@ -385,7 +385,7 @@ final class SeenTest {
         Thread.sleep(3500);
         int seen = 0, hits = 0, own = 0;
         for (int i = 0; i < 5; i++) {
-            onTick(() -> { victim.teleport(high.add(1.5, 0, 0)); victim.setHealth(20f); return null; });
+            onTick(() -> { victim.teleport(high.add(1.5, 0, 0)); victim.setHealth(20f); p.setHealth(20f); return null; }); // it hits back
             Thread.sleep(700);
             int before = hurts(c, victim);
             c.moveTo(high.x(), high.y(), high.z(), -90, 20, true);
