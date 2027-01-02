@@ -141,6 +141,8 @@ public final class LegacyTestClient implements AutoCloseable {
     public volatile String title = "", windowTitle = "";
     /** Item ids of the open window (or, with id 0, of the own inventory), -1 for an empty slot. */
     public final Map<Integer, Integer> window = new ConcurrentHashMap<>(), own = new ConcurrentHashMap<>();
+    /** How many the client shows in each slot of its own inventory. */
+    public final Map<Integer, Integer> amounts = new ConcurrentHashMap<>();
     public volatile int windowId, gameMode = -1, food = -1, teleports, respawns, abilities;
     public volatile int level = -1;
     public volatile float health = -1;
@@ -303,7 +305,8 @@ public final class LegacyTestClient implements AutoCloseable {
             case 0x2E -> { windowId = 0; windowTitle = ""; }
             case 0x2F -> {
                 int w = c.readByte(), slot = (short) c.readUnsignedShort(), item = (short) c.readUnsignedShort();
-                if (w == 0) own.put(slot, item); else if (w == windowId) window.put(slot, item);
+                if (w == 0) { own.put(slot, item); amounts.put(slot, item < 0 ? 0 : c.readByte()); }
+                else if (w == windowId) window.put(slot, item);
             }
             case 0x30 -> {
                 int w = c.readUnsignedByte(), n = c.readUnsignedShort();
@@ -311,8 +314,9 @@ public final class LegacyTestClient implements AutoCloseable {
                 for (int i = 0; i < n && c.remaining() >= 2; i++) {
                     int item = (short) c.readUnsignedShort();
                     into.put(i, item);
-                    if (item < 0) continue;
-                    c.readByte();
+                    if (item < 0) { if (w == 0) amounts.put(i, 0); continue; }
+                    int amount = c.readByte();
+                    if (w == 0) amounts.put(i, amount);
                     c.readUnsignedShort();
                     c.skipNbt();
                 }

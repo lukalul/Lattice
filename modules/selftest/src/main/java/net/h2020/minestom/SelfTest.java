@@ -634,8 +634,8 @@ public final class SelfTest {
                 + " fullInvStays=" + fullInvStays + " spectatorSkipped=" + spectatorSkipped
                 + " (expect true, true, true, true, true)");
 
-        // item drop: Minestom's drop packet clears the held stack but spawns nothing; the core ItemDrop listener
-        // spawns a DroppedItemEntity (1.8 velocity, 40-tick pickup delay, 6000-tick despawn), and pickup works.
+        // item drop: Minestom's drop packet clears the held stack but spawns nothing; Polyp, at the end of the tick,
+        // spawns an item (1.8 velocity, 40-tick pickup delay, 6000-tick despawn), and pickup works.
         Bot dropBot = new Bot("DropBot");
         dropBot.spawn(Lobby.instance(), Lobby.spawn());
         net.minestom.server.entity.Player dropP = dropBot.entity();
@@ -649,9 +649,10 @@ public final class SelfTest {
                         net.minestom.server.network.packet.client.play.ClientPlayerActionPacket.Status.DROP_ITEM,
                         new net.minestom.server.coordinate.BlockVec(0, 0, 0),
                         net.minestom.server.instance.block.BlockFace.NORTH, 0), dropP);
-        DroppedItemEntity dropOne = null;
+        sleep(150);
+        net.minestom.server.entity.ItemEntity dropOne = null;
         for (net.minestom.server.entity.Entity e : Lobby.instance().getNearbyEntities(dropAt, 2.0)) {
-            if (e instanceof DroppedItemEntity d && !d.isRemoved()
+            if (e instanceof net.minestom.server.entity.ItemEntity d && !d.isRemoved()
                     && d.getItemStack().material() == net.minestom.server.item.Material.DIAMOND) {
                 dropOne = d;
                 break;
@@ -680,9 +681,10 @@ public final class SelfTest {
                         net.minestom.server.network.packet.client.play.ClientPlayerActionPacket.Status.DROP_ITEM_STACK,
                         new net.minestom.server.coordinate.BlockVec(0, 0, 0),
                         net.minestom.server.instance.block.BlockFace.NORTH, 0), dropP);
+        sleep(150);
         int dropStackCount = 0;
         for (net.minestom.server.entity.Entity e : Lobby.instance().getNearbyEntities(dropAt, 2.0))
-            if (e instanceof DroppedItemEntity d && !d.isRemoved()
+            if (e instanceof net.minestom.server.entity.ItemEntity d && !d.isRemoved()
                     && d.getItemStack().material() == net.minestom.server.item.Material.DIAMOND)
                 dropStackCount += d.getItemStack().amount();
         boolean dropStack = dropStackCount == 4
@@ -693,9 +695,11 @@ public final class SelfTest {
                 net.minestom.server.item.Material.GOLD_INGOT, 3));
         dropP.setHeldItemSlot((byte) 0);
         dropBot.controller().dropHeld(false);
+        sleep(150);
         boolean botDropOne = dropP.getInventory().getItemStack(0).amount() == 2
                 && droppedAmount(Lobby.instance(), dropAt, net.minestom.server.item.Material.GOLD_INGOT) == 1;
         dropBot.controller().dropHeld(true);
+        sleep(150);
         boolean botDropAll = dropP.getInventory().getItemStack(0).isAir()
                 && droppedAmount(Lobby.instance(), dropAt, net.minestom.server.item.Material.GOLD_INGOT) == 3;
         // lobby menu items stay in the hand
@@ -706,7 +710,7 @@ public final class SelfTest {
         dropBot.remove();
         for (net.minestom.server.entity.Entity e : new java.util.ArrayList<net.minestom.server.entity.Entity>(
                 Lobby.instance().getNearbyEntities(dropAt, 3.0)))
-            if (e instanceof DroppedItemEntity) e.remove();
+            if (e instanceof net.minestom.server.entity.ItemEntity) e.remove();
         System.out.println("[selftest] item drop: single=" + dropSingle + " pickup=" + dropPickup
                 + " stack=" + dropStack + " botOne=" + botDropOne + " botAll=" + botDropAll
                 + " menuBlocked=" + menuDropBlocked + " (expect all true)");
@@ -4546,13 +4550,17 @@ public final class SelfTest {
         return p.getPosition().distance(at) <= eps;
     }
 
-    /** Total amount of DroppedItemEntity nearby with the given material. */
+    private static void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException ignored) { }
+    }
+
+    /** Total amount lying nearby with the given material. */
     private static int droppedAmount(net.minestom.server.instance.Instance instance,
                                      net.minestom.server.coordinate.Pos at,
                                      net.minestom.server.item.Material material) {
         int total = 0;
         for (net.minestom.server.entity.Entity e : instance.getNearbyEntities(at, 3.0)) {
-            if (e instanceof DroppedItemEntity d && !d.isRemoved()
+            if (e instanceof net.minestom.server.entity.ItemEntity d && !d.isRemoved()
                     && d.getItemStack().material() == material) total += d.getItemStack().amount();
         }
         return total;

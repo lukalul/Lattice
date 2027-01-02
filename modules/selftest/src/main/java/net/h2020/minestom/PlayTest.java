@@ -54,6 +54,8 @@ final class PlayTest {
                         case "rough" -> rough();
                         case "crowd" -> crowd();
                         case "items" -> items();
+                        case "drop" -> drop(0);
+                        case "droplag" -> drop(300);
                         case "build" -> build();
                         case "enchant" -> enchant();
                         case "liquids" -> liquids();
@@ -445,6 +447,120 @@ final class PlayTest {
 
     private static void give(Player p, Pos at, Material m, int n) throws Exception {
         onTick(() -> { p.teleport(at); p.setHealth(20); p.getInventory().setItemStack(1, ItemStack.of(m, n)); return null; });
+        Thread.sleep(500);
+    }
+
+    /** Whatever is thrown and picked up again: there are never more or fewer of it than before. */
+    private static void drop(int ping) throws Exception {
+        try (LegacyTestClient c = new LegacyTestClient("PlayOne")) {
+            Player p = player("PlayOne");
+            BedwarsGame g = (BedwarsGame) join(c, p, "bedwars_eight_one");
+            await(() -> g.state() == BedwarsGame.State.PLAYING, 40);
+            Thread.sleep(1500);
+            Pos at = openFloor(p, g, g.teamOf(p.getUuid()), 3).add(0.5, 0, 0.5);
+            onTick(() -> { p.setInvulnerable(true); return null; });
+            PingSimulator.set(p.getUuid(), ping, 0);
+            for (Material m : new Material[]{Material.BROWN_WOOL, Material.GOLDEN_CARROT}) { // no map makes these
+                String what = m.key().value() + " at " + ping + " ms";
+                give(p, at, m, 42);
+                Thread.sleep(ping);
+                c.hold(1);
+                c.moveTo(at.x(), at.y(), at.z(), -90, 20, true);
+                Thread.sleep(200);
+                c.dig(4, 0, 0, 0, 0);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 41, 1, what + ", one thrown");
+                c.dig(4, 0, 0, 0, 0);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 40, 2, what + ", two thrown");
+                gather(p, g, m, at);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 42, 0, what + ", picked up again");
+                for (int i = 0; i < 10; i++) { c.dig(4, 0, 0, 0, 0); Thread.sleep(30); }
+                Thread.sleep(400 + ping);
+                held(c, p, g, m, 32, 10, what + ", ten thrown fast");
+                gather(p, g, m, at);
+                c.dig(3, 0, 0, 0, 0);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 0, 42, what + ", the whole stack thrown");
+                gather(p, g, m, at);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 42, 0, what + ", the stack picked up again");
+                // out of the open inventory: one with the drop key, then what the cursor holds beside the window
+                c.click(37, 0, 4);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 41, 1, what + ", thrown from the inventory");
+                c.click(37, 0, 0);
+                Thread.sleep(200 + ping);
+                c.click(-999, 0, 0);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 0, 42, what + ", thrown beside the window");
+                gather(p, g, m, at);
+                Thread.sleep(300 + ping);
+                held(c, p, g, m, 42, 0, what + ", all of it back");
+            }
+            PingSimulator.clear(p.getUuid());
+
+            // what the cursor holds when a chest is closed
+            Material wool = Material.BROWN_WOOL;
+            give(p, at, wool, 42);
+            onTick(() -> { p.openInventory(new net.minestom.server.inventory.Inventory(net.minestom.server.inventory.InventoryType.CHEST_3_ROW, "Chest")); return null; });
+            Thread.sleep(300);
+            c.click(27 + 27 + 1, 0, 0);
+            Thread.sleep(300);
+            c.closeWindow();
+            Thread.sleep(400);
+            held(c, p, g, wool, 0, 42, "on the cursor when a chest closes");
+            gather(p, g, wool, at);
+            held(c, p, g, wool, 42, 0, "on the cursor when a chest closes, all of it back");
+
+            // tools stay, in the hand and on the cursor
+            give(p, at, Material.WOODEN_PICKAXE, 1);
+            c.dig(4, 0, 0, 0, 0);
+            c.dig(3, 0, 0, 0, 0);
+            Thread.sleep(300);
+            check(count(p, "WOODEN_PICKAXE") == 1 && onTick(() -> lying(g, Material.WOODEN_PICKAXE)) == 0, "a tool is not thrown: has " + count(p, "WOODEN_PICKAXE"));
+            c.click(37, 0, 0);
+            Thread.sleep(200);
+            c.closeWindow();
+            Thread.sleep(400);
+            check(count(p, "WOODEN_PICKAXE") == 1 && p.getInventory().getCursorItem().isAir() && onTick(() -> lying(g, Material.WOODEN_PICKAXE)) == 0,
+                    "a tool on the cursor comes back: has " + count(p, "WOODEN_PICKAXE"));
+        }
+    }
+
+    private static void held(LegacyTestClient c, Player p, BedwarsGame g, Material m, int hand, int ground, String what) throws Exception {
+        String name = m.name().replace("minecraft:", "").toUpperCase();
+        int[] now = new int[3];
+        await(() -> {
+            now[0] = count(p, name);
+            now[1] = onTick(() -> lying(g, m));
+            now[2] = 0;
+            for (int slot = 9; slot < 45; slot++) if (c.own.getOrDefault(slot, -1) == (m == Material.GOLDEN_CARROT ? 396 : 35)) now[2] += c.amounts.getOrDefault(slot, 0);
+            return now[0] == hand && now[1] == ground && now[2] == hand;
+        }, 5);
+        check(now[0] == hand && now[1] == ground && now[2] == hand, what + ": has " + now[0] + " of " + hand + ", client shows " + now[2] + ", on the ground " + now[1] + " of " + ground);
+    }
+
+    private static int lying(BedwarsGame g, Material m) {
+        int n = 0;
+        for (var e : g.instance().getEntities()) if (e instanceof net.minestom.server.entity.ItemEntity i && !i.isRemoved() && i.getItemStack().material() == m) n += i.getItemStack().amount();
+        return n;
+    }
+
+    /** Waits until thrown things can be picked up, then walks over each. */
+    private static void gather(Player p, BedwarsGame g, Material m, Pos home) throws Exception {
+        Thread.sleep(2200);
+        String name = m.name().replace("minecraft:", "").toUpperCase();
+        for (int turn = 0; turn < 8 && onTick(() -> lying(g, m)) > 0; turn++) {
+            Pos there = onTick(() -> {
+                for (var e : g.instance().getEntities()) if (e instanceof net.minestom.server.entity.ItemEntity i && i.getItemStack().material() == m) return i.getPosition();
+                return home;
+            });
+            onTick(() -> { p.teleport(there.withView(-90, 20)); return null; });
+            Thread.sleep(700);
+        }
+        onTick(() -> { p.teleport(home.withView(-90, 20)); return null; });
         Thread.sleep(500);
     }
 

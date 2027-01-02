@@ -450,7 +450,7 @@ the Minestom port, split into Gradle modules mirroring `main`'s layout, plus thi
     look-at-nearest-player and anchor refresh; BedwarsTools service methods (teamChest, testDeposit, generators,
     tower, reload, applySprint) implemented.
 - **Bed Wars remaining Minestom limits** (documented, not closed):
-  - Item drops are implemented in core (`ItemDrop` + `DroppedItemEntity`): Q/drop packet (single/stack), bot
+  - Item drops: Polyp throws (`VriConfig.itemDrop`), core's `ItemDrop` refuses what may not be thrown: Q/drop packet (single/stack), bot
     `dropHeld`, container-close cursor drops and the player's own-screen cursor close spawn real item entities
     with 1.8 throw velocity, 40-tick pickup delay, 6000-tick despawn and 0.5-block merging; lobby menu items and
     Bed Wars tools cannot be dropped ("You cannot drop your tools!"), and non-playing Bed Wars players cannot
@@ -687,8 +687,9 @@ and the text file, run all tests.
 `Pvp` sets it up: the `HYPIXEL_BEDWARS` preset with the 1.8 behaviour for newer clients and the fixes for old ones. Ours
 are only: arrows with a damage type of their own (`ArrowDamage`), no fall damage in the main lobby and for ghosts, TNT lit
 by the game that placed it (fuse 50 ticks) and otherwise only with flint and steel or a fire charge inside a running game,
-explosions that take only what the game allows (`canExplosionBreak`) and drop nothing. Drops and pickups are ours
-(`ItemDrop`, `ItemPickup`), Polyp's are off. Its own player class is off as well: Lattice's players are Minestom's, and 1.8
+explosions that take only what the game allows (`canExplosionBreak`) and drop nothing. Pickups are ours
+(`ItemPickup`), Polyp's are off. Throws are Polyp's and have to stay on: switched off, it cancels every throw, and whatever
+a listener had put into the world by then exists twice. `-Dlattice.play=drop,droplag` counts what is thrown and picked up. Its own player class is off as well: Lattice's players are Minestom's, and 1.8
 clients are served by `modules/via`. What Polyp does only for its own class (holding a hit for the next packet of the
 victim, delayed packets, the relay of positions) therefore does not happen.
 

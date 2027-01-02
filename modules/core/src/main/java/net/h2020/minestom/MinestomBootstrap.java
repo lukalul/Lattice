@@ -126,7 +126,7 @@ public final class MinestomBootstrap {
         // item pickup: Minestom fires PickupItemEvent but never puts the stack into the inventory
         ItemPickup.install(events, games);
         ProjectileLimits.install(events);
-        // item drops: Minestom fires ItemDropEvent and clears the hand but never spawns an ItemEntity
+        // what may not be thrown away; the throw itself is Polyp's
         ItemDrop.install(events, games);
 
         Pvp.install(events, games, lobby);

@@ -58,9 +58,10 @@ final class Pvp {
                 .set(MechanicsKeys.COMPAT, Compat18.config())
                 .set(MechanicsKeys.FIXES, FixesLegacy.config())
                 .set(MechanicsKeys.PROJECTILES, ArrowDamage.in(hypixel.get(MechanicsKeys.PROJECTILES)))
-                // a game lights its TNT itself when it is put down; drops and pickups are ours (ItemDrop, ItemPickup)
+                // a game lights its TNT itself when it is put down; pickups are ours (ItemPickup)
                 .set(MechanicsKeys.TNT, hypixel.get(MechanicsKeys.TNT).toBuilder().igniteOnPlace(false).build())
-                .set(MechanicsKeys.VRI, VriConfig.builder().tntIgnite(true).build())
+                // without itemDrop Polyp does not leave a throw alone, it cancels it, and the item stays in the hand
+                .set(MechanicsKeys.VRI, VriConfig.builder().tntIgnite(true).itemDrop(true).build())
                 .set(MechanicsKeys.EXPLOSION, explosions(hypixel.get(MechanicsKeys.EXPLOSION), games))
                 .build());
         polyp.profiles().setInstance(lobby, MechanicsKeys.DAMAGE,
