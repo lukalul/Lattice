@@ -340,7 +340,7 @@ final class SeenTest {
         Thread.sleep(300);
     }
 
-    private static int hurts(LegacyTestClient c, Entity e) { return c.hurt.getOrDefault(e.getEntityId(), 0); }
+    static int hurts(LegacyTestClient c, Entity e) { return c.hurt.getOrDefault(e.getEntityId(), 0); }
 
     static void hurt() throws Exception {
         LegacyTestClient c = new LegacyTestClient("PlayOne"), d = new LegacyTestClient("PlayTwo");

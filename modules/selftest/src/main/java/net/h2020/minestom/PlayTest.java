@@ -692,6 +692,7 @@ final class PlayTest {
             await(() -> net.h2020.replay.ReplayViewer.isWatching(one), 10);
             Thread.sleep(1500);
             check(net.h2020.replay.ReplayViewer.isWatching(one) && !Lobby.isInLobby(one) && one.isAllowFlying(), "replay: watching " + id);
+            if (way.equals("/lattice replay stop")) hitsInReplay(a, one);
             a.say(way);
             await(() -> !net.h2020.replay.ReplayViewer.isWatching(one), 6);
             Thread.sleep(1200);
@@ -715,6 +716,29 @@ final class PlayTest {
         check(left <= worlds + 1, "replay: worlds before " + worlds + ", after " + left);
         b.close();
         Thread.sleep(300);
+    }
+
+    /** Who is shown in a replay cannot be hit: no health lost, no red flash, no push. */
+    private static void hitsInReplay(LegacyTestClient c, Player viewer) throws Exception {
+        Player shown = null;
+        for (Player o : viewer.getInstance().getPlayers()) if (o != viewer) shown = o;
+        if (shown == null) for (net.minestom.server.entity.Entity e : viewer.getInstance().getEntities()) if (e instanceof Player o && o != viewer) shown = o;
+        check(shown != null, "replay: somebody is shown");
+        if (shown == null) return;
+        Player target = shown;
+        onTick(() -> { viewer.teleport(target.getPosition().add(1.5, 0, 0).withView(90, 20)); return null; });
+        Thread.sleep(600);
+        int before = SeenTest.hurts(c, target), hits = 0;
+        float health = target.getHealth();
+        for (int i = 0; i < 4; i++) {
+            Pos at = target.getPosition().add(1.5, 0, 0);
+            c.moveTo(at.x(), at.y(), at.z(), 90, 20, false);
+            c.entity(target.getEntityId(), 1);
+            Thread.sleep(550);
+            if (target.getHealth() < health || !target.getVelocity().isZero()) hits++;
+        }
+        check(hits == 0 && SeenTest.hurts(c, target) == before, "replay: hit four times, " + target.getUsername() + " was hurt or pushed " + hits
+                + " times and turned red " + (SeenTest.hurts(c, target) - before) + " times");
     }
 
     private static String carried(Player p) {

@@ -1,5 +1,7 @@
 package net.h2020.replay;
 
+import io.github.term4.polyp.api.event.attack.PreAttackEvent;
+import io.github.term4.polyp.api.event.damage.PreDamageEvent;
 import net.h2020.api.H2020;
 import net.h2020.api.core.LegacyIds;
 import net.h2020.api.core.Messages;
@@ -150,6 +152,9 @@ public final class ReplayViewer {
 
         ctx.events().addListener(PlayerUseItemEvent.class, ReplayViewer::onUseItem);
         ctx.events().addListener(PlayerHandAnimationEvent.class, ReplayViewer::onSwing);
+        // the players shown are real entities: without this the viewer's clicks hurt and push them
+        ctx.events().addListener(PreAttackEvent.class, e -> { if (shows(e.target())) e.cancel(); });
+        ctx.events().addListener(PreDamageEvent.class, e -> { if (shows(e.target())) e.cancel(); });
 
         MinecraftServer.getSchedulerManager().buildTask(ReplayViewer::tick)
                 .repeat(TaskSchedule.tick(1)).schedule();
@@ -162,6 +167,11 @@ public final class ReplayViewer {
             }
         });
         H2020.register(ScoreboardService.class, new ReplayScoreboard());
+    }
+
+    /** Whether this one stands in the world of a replay, where nobody is hurt: neither who is shown nor who watches. */
+    private static boolean shows(Entity target) {
+        return target != null && target.getInstance() != null && REPLAY_WORLDS.contains(target.getInstance());
     }
 
     private static boolean isControl(Material mt) {
