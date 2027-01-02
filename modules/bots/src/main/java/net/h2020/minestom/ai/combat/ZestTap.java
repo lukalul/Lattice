@@ -19,8 +19,6 @@ public final class ZestTap {
     // ---- tunables (ticks; 1 tick = 50 ms) ----
     /** How many ticks before the immunity ends the first click of a burst may land (50 ms by default). */
     public static volatile int burstBefore = 1;
-    /** How many ticks after it ends the last click of a burst may still land (50 ms). */
-    public static volatile int burstAfter = 1;
     /** W-tap length (150 ms). */
     public static volatile int wtapTicks = 3;
     /** How long before the reset the W-tap starts (75 ms, rounded to two ticks). */
@@ -69,8 +67,8 @@ public final class ZestTap {
     public boolean inBurst(long tick) {
         if (!enabled()) return true;
         if (lastHit < 0) return true;                       // first hit of the fight: click freely
-        long reset = lastHit + immunityTicks;
-        return tick >= reset - burstBefore && tick <= reset + burstAfter;
+        // only while they cannot be hurt is a click wasted; once that is over and nothing landed, click on
+        return tick >= lastHit + immunityTicks - burstBefore;
     }
 
     /** W-tap window: forward input is released, so the sprint resets with the hit. */
@@ -87,7 +85,7 @@ public final class ZestTap {
     public int index() { return index; }
 
     public static String describe() {
-        return "zest " + (enabled() ? "on" : "off") + ": burst " + burstBefore + "/" + burstAfter + " ticks around the "
+        return "zest " + (enabled() ? "on" : "off") + ": clicks from " + burstBefore + " ticks before the "
                 + immunityTicks + "-tick reset, W-tap " + wtapTicks + " ticks starting " + wtapLead
                 + " before it, strafe " + strafeTicks + " ticks, every " + every + "th hit";
     }

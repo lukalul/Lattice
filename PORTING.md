@@ -905,6 +905,9 @@ Gaps/limits:
   the last block; speed comes from when the bot crouches and clicks, not from moving the aim. A technique that needs a
   moving view would override it there. Diagonals go corner to corner: only back held, 45 degrees off, two blocks per
   step. `-Dlattice.bridges=<runs>` measures all techniques, `.log=true` prints every tick.
+- **Bot clicks** (`Combat.fire`, `MinestomController.leftHeldTick`): holding a click back means letting the button go, not pressing
+  it slowly; they wait only while the other one cannot be hurt. `-Dlattice.fightpairs=<pairs>` lets equal bots fight and counts
+  swings and hits.
 - **Bot footing** (`Footing`): checked before each step, jump and landing, so a bot no longer walks off its own drop or
   jump; `-Dlattice.botgame=<map>` with `.falls=true` groups the falls of a bot game by what the bot was doing. A bot left on an island without blocks buys or collects
   some, or drops to its respawn, instead of asking for a route that needs them.

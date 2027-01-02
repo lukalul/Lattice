@@ -959,6 +959,7 @@ public final class MinestomController implements BotController {
             net.minestom.server.event.EventDispatcher.callCancellable(moveEv, () -> { });
         } catch (Throwable ignored) { }
 
+        if (leftCooldown > 0) leftCooldown--;
         if (leftHeld) leftHeldTick();
         // let go or another slot in hand: the bite was for nothing; done and still held: the next one
         if (eating >= 0 && (!rightHeld || (mp.getHeldSlot() & 0xFF) != eating || !mp.isUsingItem())) {
@@ -981,7 +982,9 @@ public final class MinestomController implements BotController {
     private void leftHeldTick() {
         if (targetedEntity != null) {
             resetBreak();
-            if (--leftCooldown <= 0) {
+            // a button pressed slowly a moment ago does not slow down the clicks after it
+            leftCooldown = Math.min(leftCooldown, (int) Math.round(20.0 / cps));
+            if (leftCooldown <= 0) {
                 leftClick();
                 leftCooldown = Math.max(1, (int) Math.round(20.0 / Math.max(1.0, cps)));
             }

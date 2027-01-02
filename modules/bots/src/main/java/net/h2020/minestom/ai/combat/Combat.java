@@ -99,6 +99,7 @@ public final class Combat {
     private double duelDmgD0, duelDmgT0;
     private double arbDmgD0, arbDmgT0;
     private long hitSelectTicks = -1;
+    private boolean wasWithin;
     private long lastGenRetreat = -10000;
     /** The strafe decision the arbiter made for this stance window. */
     private boolean arbStrafe;
@@ -175,14 +176,13 @@ public final class Combat {
             // otherwise a knocked-back victim leaves reach and the chain dies on the window
             double dist = target == null ? 99 : ctx.pos().distance(target.getLocation());
             if (dist > 2.2) {
-                ctx.motor.holdLeft(0);
                 CombatStats.inc("zest.hold");
                 return;
             }
             CombatStats.inc("zest.pointblank");
         }
         if (hitSelectTicks >= 0) {
-            if (ctx.tick < hitSelectTicks) { ctx.motor.holdLeft(0); return; }
+            if (ctx.tick < hitSelectTicks) return;
             hitSelectTicks = -1;
             CombatStats.inc("trick.hitselect");
         }
@@ -1236,8 +1236,12 @@ public final class Combat {
             lastFakeSwing = ctx.tick;
             CombatStats.inc("trick.fake");
         }
-        // hit-select: occasionally let the first exchange be theirs, then hit into their recovery
-        if (d < 3.0 && hitSelectTicks < 0 && ctx.rng.nextDouble() < 0.18) hitSelectTicks = ctx.tick + AIMath.range(ctx.rng, 2, 5);
+        // hit-select: occasionally let the first exchange be theirs, then hit into their recovery. Decided once each
+        // time the two come together, not on every tick they stand there
+        boolean within = d < 3.0;
+        if (within && !wasWithin && hitSelectTicks < 0 && ctx.tick - Math.max(lastHitLanded, lastHurt) > 20
+                && ctx.rng.nextDouble() < 0.18) hitSelectTicks = ctx.tick + AIMath.range(ctx.rng, 2, 5);
+        wasWithin = within;
 
         boolean comboing = comboCount >= 2 && ctx.tick - lastHitLanded < 14;
         boolean beingComboed = hitsTaken >= 2 && ctx.tick - lastHurt < 16;

@@ -991,7 +991,6 @@ public final class BotsModule implements LatticeModule {
             catch (NumberFormatException e) { throw new IllegalArgumentException("zest value must be a number"); }
             switch (sub) {
                 case "burstbefore" -> net.h2020.minestom.ai.combat.ZestTap.burstBefore = v;
-                case "burstafter" -> net.h2020.minestom.ai.combat.ZestTap.burstAfter = v;
                 case "wtap" -> net.h2020.minestom.ai.combat.ZestTap.wtapTicks = v;
                 case "wtaplead" -> net.h2020.minestom.ai.combat.ZestTap.wtapLead = v;
                 case "strafe" -> net.h2020.minestom.ai.combat.ZestTap.strafeTicks = v;
